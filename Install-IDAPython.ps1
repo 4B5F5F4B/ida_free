@@ -7,11 +7,12 @@ Examples:
 ##>
 [CmdletBinding()]
 param(
-    [ValidateSet('Install', 'Verify', 'Uninstall', 'Smoke', 'Download', 'MCPInstall', 'MCPVerify', 'MCPUninstall', 'MCPSmoke', 'MCPDownload')]
+    [ValidateSet('Install', 'Verify', 'Uninstall', 'Smoke', 'Download', 'MCPInstall', 'MCPVerify', 'MCPUninstall', 'MCPSmoke', 'MCPDownload', 'HeadlessInstall', 'HeadlessVerify', 'HeadlessUninstall', 'HeadlessSmoke', 'HeadlessDownload')]
     [string]$Action = 'Install',
     [string]$IdaDir,
     [string]$CacheDir = (Join-Path $env:LOCALAPPDATA 'ida-free-idapython\cache'),
     [string]$PythonDll,
+    [string]$NativeDir,
     [switch]$Offline,
     [ValidateRange(10, 600)][int]$Timeout = 90
 )
@@ -20,13 +21,13 @@ try {
     if (-not [Environment]::Is64BitProcess -or $env:OS -ne 'Windows_NT') {
         throw 'Use 64-bit Windows PowerShell / PowerShell on Windows x64.'
     }
-    if (-not $IdaDir -and $Action -notin @('Download', 'MCPDownload')) {
+    if (-not $IdaDir -and $Action -notin @('Download', 'MCPDownload', 'HeadlessDownload')) {
         $candidates = @((Split-Path -Parent $PSScriptRoot), (Join-Path $env:ProgramFiles 'IDA Free 9.4')) |
             Where-Object { Test-Path -LiteralPath (Join-Path $_ 'ida.exe') } | Select-Object -Unique
         if (@($candidates).Count -ne 1) { throw 'Specify -IdaDir with the full IDA Free 9.4 installation path.' }
         $IdaDir = @($candidates)[0]
     }
-    if ($Action -notin @('Download', 'MCPDownload') -and -not (Test-Path -LiteralPath (Join-Path $IdaDir 'ida.exe'))) {
+    if ($Action -notin @('Download', 'MCPDownload', 'HeadlessDownload') -and -not (Test-Path -LiteralPath (Join-Path $IdaDir 'ida.exe'))) {
         throw "ida.exe was not found in $IdaDir"
     }
     $CacheDir = [IO.Path]::GetFullPath($CacheDir)
@@ -58,8 +59,9 @@ try {
         $parameters = @((Join-Path $PSScriptRoot 'installer.py'), $Action.ToLowerInvariant(), '--cache-dir', $CacheDir)
         if ($IdaDir) { $parameters += @('--ida-dir', [IO.Path]::GetFullPath($IdaDir)) }
         if ($PythonDll) { $parameters += @('--python-dll', [IO.Path]::GetFullPath($PythonDll)) }
+        if ($NativeDir) { $parameters += @('--native-dir', [IO.Path]::GetFullPath($NativeDir)) }
         if ($Offline) { $parameters += '--offline' }
-        if ($Action -in @('Smoke', 'MCPSmoke')) { $parameters += @('--timeout', "$Timeout") }
+        if ($Action -in @('Smoke', 'MCPSmoke', 'HeadlessSmoke')) { $parameters += @('--timeout', "$Timeout") }
         & (Join-Path $bootstrap 'python.exe') @parameters
         $result = $LASTEXITCODE
     } finally {

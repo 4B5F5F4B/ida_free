@@ -5,6 +5,23 @@ on:
 permissions:
   contents: read
 jobs:
+  native:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build native host from pinned public SDK
+        run: python native/build.py --cache-dir .test-output/cache --output .test-output/native
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ida-free-native-${{ github.sha }}
+          path: |
+            .test-output/native/idalib.dll
+            .test-output/native/ida-nexus.exe
+            .test-output/native/build.json
+          if-no-files-found: error
   windows:
     runs-on: windows-latest
     strategy:

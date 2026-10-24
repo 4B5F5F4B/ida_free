@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "abi": 1,
+  "kernel_sha256": "030c389d91aac6999f9a731447d533da8d87aba7cf7c2c17d265dd939c6fdd86",
+  "sdk": {
+    "filename": "ida-sdk-source-2a9143f2.zip",
+    "url": "https://codeload.github.com/HexRaysSA/ida-sdk/zip/2a9143f2f4abd7f54fe20d1e40fb68391d19c4cb",
+    "sha256": "c33e7bd7797df10b93bd7442d39dd95f62cc80beba70d0ef331b1721b10e8dcb",
+    "max_bytes": 104857600
+  }
+}

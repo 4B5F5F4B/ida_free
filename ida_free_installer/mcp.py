@@ -21,8 +21,9 @@ def download(cache, offline=False):
     return paths
 
 
-def read_manifest(root):
-    data = json.loads(core.contained(root, MANIFEST).read_text(encoding="utf-8"))
+def read_manifest(root, *, state=STATE, launcher=LAUNCHER, extra=()):
+    manifest = state + "/manifest.json"
+    data = json.loads(core.contained(root, manifest).read_text(encoding="utf-8"))
     if data.get("schema") != 1 or Path(data["root"]).resolve() != root.resolve():
         raise ValueError("MCP manifest belongs to a different directory or schema")
     seen = set()
@@ -30,7 +31,7 @@ def read_manifest(root):
         path = row["path"]
         core.contained(root, path)
         key = path.casefold()
-        if key in seen or not (key.startswith(STATE + "/") or key == LAUNCHER.lower()) or key == MANIFEST or type(row["owned"]) is not bool or not re.fullmatch("[0-9a-f]{64}", row["sha256"]):
+        if key in seen or not (key.startswith(state + "/") or key == launcher.lower() or key in extra) or key == manifest or type(row["owned"]) is not bool or not re.fullmatch("[0-9a-f]{64}", row["sha256"]):
             raise ValueError("Invalid MCP manifest entry")
         seen.add(key)
     return data
@@ -58,22 +59,24 @@ def verify(root):
     return data
 
 
-def uninstall(root):
-    data = read_manifest(root)
+def uninstall(root, *, state=STATE, launcher=LAUNCHER, extra=()):
+    manifest = state + "/manifest.json"
+    data = read_manifest(root, state=state, launcher=launcher, extra=extra)
     # An intentional IDAPython update must not prevent removal of the MCP add-on.
     core.verify_files(root, data, allow_missing=data["status"] in ("installing", "removing"))
     data["status"] = "removing"
-    core.atomic_json(core.contained(root, MANIFEST), data)
+    core.atomic_json(core.contained(root, manifest), data)
     for row in reversed(data["files"]):
         if row["owned"]:
             core.contained(root, row["path"]).unlink(missing_ok=True)
     data["status"] = "removed"
-    core.atomic_json(core.contained(root, STATE + "/last-uninstall.json"), data)
-    core.contained(root, MANIFEST).unlink()
+    core.atomic_json(core.contained(root, state + "/last-uninstall.json"), data)
+    core.contained(root, manifest).unlink()
     print("MCP removed; IDAPython, Python registry, databases and reports retained.", flush=True)
 
 
-def deploy(root, pairs, target, dll, dependencies):
+def deploy(root, pairs, target, dll, dependencies, *, state=STATE, launcher=LAUNCHER, extra=(), details=None):
+    manifest = state + "/manifest.json"
     rows, seen = [], set()
     for src, rel in pairs:
         dest = core.contained(root, rel)
@@ -86,18 +89,18 @@ def deploy(root, pairs, target, dll, dependencies):
             raise ValueError(f"Conflicting MCP file; nothing changed: {dest}")
         rows.append({"path": rel, "sha256": digest, "owned": owned})
     data = {"schema": 1, "status": "installing", "root": str(root), "target": target,
-            "python_dll": str(dll), "idapython_sha256": dependencies, "lock": LOCK, "files": rows}
-    core.atomic_json(core.contained(root, MANIFEST), data)
+            "python_dll": str(dll), "idapython_sha256": dependencies, "lock": LOCK, "files": rows, "details": details or {}}
+    core.atomic_json(core.contained(root, manifest), data)
     try:
         for (source, rel), row in zip(pairs, rows):
             if row["owned"]:
                 core.atomic_copy_new(source, core.contained(root, rel))
         verify_files(root, data)
         data["status"] = "installed"
-        core.atomic_json(core.contained(root, MANIFEST), data)
+        core.atomic_json(core.contained(root, manifest), data)
     except BaseException:
         try:
-            uninstall(root)
+            uninstall(root, state=state, launcher=launcher, extra=extra)
         except Exception as exc:
             print(f"MCP recovery journal retained: {exc}", flush=True)
         raise

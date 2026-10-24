@@ -12,11 +12,11 @@ from .smoke import make_fixture
 
 
 class Client:
-    def __init__(self, root, folder, timeout):
+    def __init__(self, root, folder, timeout, *, state_dir=mcp.STATE, entry="server.py"):
         self.timeout, self.serial, self.queue = timeout, 0, queue.Queue()
         self.error = (folder / (uuid.uuid4().hex[:8] + "-server.log")).open("wb")
-        state = root / mcp.STATE
-        self.process = subprocess.Popen([str(state / "runtime/python.exe"), str(state / "server.py"), "stdio", "--agent=ida-free-smoke"],
+        state = root / state_dir
+        self.process = subprocess.Popen([str(state / "runtime/python.exe"), str(state / entry), "stdio", "--agent=ida-free-smoke"],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.error,
                                         creationflags=subprocess.CREATE_NO_WINDOW)
         def reader():
@@ -24,9 +24,13 @@ class Client:
                 self.queue.put(line)
             self.queue.put(None)
         threading.Thread(target=reader, daemon=True).start()
-        self.request("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "ida-free-smoke", "version": "1"}})
-        self.process.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
-        self.process.stdin.flush()
+        try:
+            self.request("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "ida-free-smoke", "version": "1"}})
+            self.process.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+            self.process.stdin.flush()
+        except BaseException:
+            self.close()
+            raise
 
     def request(self, method, params):
         self.serial += 1

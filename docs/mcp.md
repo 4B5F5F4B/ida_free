@@ -1,5 +1,7 @@
 # IDA MCP / Free 9.4 适配
 
+本文介绍 GUI/Qt 模式。需要原生 headless 时请使用 [HeadlessInstall 和官方 idalib 后端](headless.md)，两种配置可以独立安装和卸载。
+
 ## 验证结论
 
 当前 Windows x64 Free 9.4 安装匹配的 IDAPython 后，可以运行官方 IDA MCP 的 GUI 服务和 ida-domain 数据库 API。官方默认启动流程不能直接用于 Free：Free 不含 `idat.exe` / `idalib.dll`，并拒绝 `-A`、`-S`。本项目增加 Qt 承载进程、隔离依赖、安装器及端到端测试，保留官方 MCP 协议和六个工具。

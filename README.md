@@ -4,16 +4,16 @@
 
 官方并未将 IDAPython 列为 IDA Free 的支持功能。本项目基于特定 Free 9.4 构建的实际验证；安装前会检查版本、架构和 ABI，最终是否可用以 `Smoke` 运行测试为准。[官方说明](https://hex-rays.com/faqs/am-i-getting-access-to-the-ida-development-kits-with-ida-free)
 
-现已提供 [官方 Hex-Rays ida-mcp 的 Free 适配](docs/mcp.md)：独立安装锁定依赖、连接已有 GUI、自动打开 PE/数据库、执行 IDAPython、保存修改和管理多客户端。自动分析由 Free 的 Qt 进程承载，需要 Windows 桌面会话。
+现已提供官方 Hex-Rays ida-mcp 的两种 Free 适配：[原生 headless](docs/headless.md) 使用本项目编译的 `idalib.dll` 宿主，让官方 Nexus 在独立 Python 工作进程中执行静态分析；[GUI 模式](docs/mcp.md) 用于连接已有窗口。两者均支持打开数据库、执行 IDAPython、保存修改和多客户端租约。
 
-完成下面的 IDAPython 安装后，运行：
+完成下面的 IDAPython 安装后，安装 headless（需要 MSVC C++ 构建工具，或通过 `-NativeDir` 使用同一提交的 CI 构建产物）：
 
 ```powershell
-.\Install-IDAPython.ps1 -Action MCPInstall -IdaDir 'C:\Program Files\IDA Free 9.4'
-.\Install-IDAPython.ps1 -Action MCPSmoke -IdaDir 'C:\Program Files\IDA Free 9.4'
+.\Install-IDAPython.ps1 -Action HeadlessInstall -IdaDir 'C:\Program Files\IDA Free 9.4'
+.\Install-IDAPython.ps1 -Action HeadlessSmoke -IdaDir 'C:\Program Files\IDA Free 9.4'
 ```
 
-将生成的 `.ida-free-mcp/mcp-config.json` 中的 `ida-free` 项加入客户端 MCP 配置。手动打开 GUI 时使用安装目录内的 `Start-IDA-Free-With-MCP.ps1`。详细用法、卸载和边界见 [MCP 文档](docs/mcp.md)。
+将生成的 `.ida-free-headless/mcp-config.json` 中的 `ida-free-headless` 项加入客户端 MCP 配置并重新连接。已实测 `backend=idalib`、无 Qt 模块/窗口、反汇编、类型/字符串/引用、保存重开、超时恢复和原始二进制加载。宿主是本项目的兼容实现，非官方 Free 产品支持；详见 [headless 安装、调用和边界](docs/headless.md)。
 
 ## 在另一台电脑上使用
 
@@ -130,4 +130,4 @@ python installer.py install --ida-dir 'C:\Program Files\IDA Free 9.4'
 python installer.py smoke --ida-dir 'C:\Program Files\IDA Free 9.4'
 ```
 
-CI 执行 Windows 单元测试及 PowerShell 语法检查；真实 IDA 集成测试需要使用者自行提供合法的本地 Free 安装，不把 IDA 文件上传到 CI。
+CI 执行 Windows 单元测试、PowerShell 语法检查，并从公开 SDK 编译本项目的原生 headless 宿主。真实 IDA 集成测试需要使用者自行提供合法的本地 Free 安装，不把 IDA 文件或许可证上传到 CI。
