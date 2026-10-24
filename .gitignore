@@ -15,4 +15,5 @@ __pycache__/
 *.exe
 *.pyd
 *.zip
+*.whl
 *.obj

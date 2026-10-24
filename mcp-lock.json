@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "upstream_commit": "5a305eed7d484df414f96da1185b20a52a6f210f",
+  "wheels": [
+    {
+      "name": "ida-domain",
+      "version": "0.5.1",
+      "filename": "ida_domain-0.5.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/27/78/9c698d818b0fddc6648f703a0821edeeb65b18404b43f556d249c5446c96/ida_domain-0.5.1-py3-none-any.whl",
+      "sha256": "bfbb17c7d0cb2ed7d3f21342e1c8787f9018d5c2a94cdfd29e06537dd026a06d",
+      "max_bytes": 202299
+    },
+    {
+      "name": "ida-mcp",
+      "version": "20261023.0.2",
+      "filename": "ida_mcp-20261023.0.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/8b/41/59ab068ce7cfc727bd3f99e61e584d364b06705e1c8f73ce4d8299df4434/ida_mcp-20261023.0.2-py3-none-any.whl",
+      "sha256": "01a74ef987c400271816b6b35f7034164cc168463621fc5987fbc4c6a7b1ec5a",
+      "max_bytes": 56081
+    },
+    {
+      "name": "ida-nexus",
+      "version": "0.14.1",
+      "filename": "ida_nexus-0.14.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/46/99/3052bba97723c1b3b5a02c927a4c3422dc8262f1307301c7fbcc9e33ba38/ida_nexus-0.14.1-py3-none-any.whl",
+      "sha256": "0566e2e50f1404abea08ecd89602fb14516f202bf4973a3ee891f5eece5e2feb",
+      "max_bytes": 125084
+    },
+    {
+      "name": "idapro",
+      "version": "0.0.12",
+      "filename": "idapro-0.0.12-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/25/fd/c25a5415f13deb202a27eb979ae88bc99453c39393a38bd13789f0044297/idapro-0.0.12-py3-none-any.whl",
+      "sha256": "feb4fd5aae8619c646d85545f4abc7acfebc152c45360722d00edeb63d6b83aa",
+      "max_bytes": 2190517
+    },
+    {
+      "name": "packaging",
+      "version": "26.3",
+      "filename": "packaging-26.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl",
+      "sha256": "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c",
+      "max_bytes": 130980
+    },
+    {
+      "name": "typing_extensions",
+      "version": "4.16.0",
+      "filename": "typing_extensions-4.16.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "max_bytes": 46595
+    },
+    {
+      "name": "zeromcp",
+      "version": "1.10.3",
+      "filename": "zeromcp-1.10.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/c4/a4/a4e551d50cf7c8070077ec84cf076fc920e31bfa35e6d7f6a297204cf8d3/zeromcp-1.10.3-py3-none-any.whl",
+      "sha256": "a7e6bf9aa0d7e8b1235051e196e4297ae689ab9e4bc74e39e64b7217b8272fe7",
+      "max_bytes": 27777
+    }
+  ]
+}

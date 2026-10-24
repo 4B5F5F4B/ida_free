@@ -16,7 +16,10 @@ def sha256(path):
 
 
 def fetch(name, cache, offline=False):
-    asset = ASSETS[name]
+    return fetch_asset(ASSETS[name], cache, offline)
+
+
+def fetch_asset(asset, cache, offline=False):
     cache = Path(cache)
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / asset["filename"]

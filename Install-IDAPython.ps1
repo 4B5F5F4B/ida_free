@@ -7,7 +7,7 @@ Examples:
 ##>
 [CmdletBinding()]
 param(
-    [ValidateSet('Install', 'Verify', 'Uninstall', 'Smoke', 'Download')]
+    [ValidateSet('Install', 'Verify', 'Uninstall', 'Smoke', 'Download', 'MCPInstall', 'MCPVerify', 'MCPUninstall', 'MCPSmoke', 'MCPDownload')]
     [string]$Action = 'Install',
     [string]$IdaDir,
     [string]$CacheDir = (Join-Path $env:LOCALAPPDATA 'ida-free-idapython\cache'),
@@ -20,13 +20,13 @@ try {
     if (-not [Environment]::Is64BitProcess -or $env:OS -ne 'Windows_NT') {
         throw 'Use 64-bit Windows PowerShell / PowerShell on Windows x64.'
     }
-    if (-not $IdaDir -and $Action -ne 'Download') {
+    if (-not $IdaDir -and $Action -notin @('Download', 'MCPDownload')) {
         $candidates = @((Split-Path -Parent $PSScriptRoot), (Join-Path $env:ProgramFiles 'IDA Free 9.4')) |
             Where-Object { Test-Path -LiteralPath (Join-Path $_ 'ida.exe') } | Select-Object -Unique
         if (@($candidates).Count -ne 1) { throw 'Specify -IdaDir with the full IDA Free 9.4 installation path.' }
         $IdaDir = @($candidates)[0]
     }
-    if ($Action -ne 'Download' -and -not (Test-Path -LiteralPath (Join-Path $IdaDir 'ida.exe'))) {
+    if ($Action -notin @('Download', 'MCPDownload') -and -not (Test-Path -LiteralPath (Join-Path $IdaDir 'ida.exe'))) {
         throw "ida.exe was not found in $IdaDir"
     }
     $CacheDir = [IO.Path]::GetFullPath($CacheDir)
@@ -59,7 +59,7 @@ try {
         if ($IdaDir) { $parameters += @('--ida-dir', [IO.Path]::GetFullPath($IdaDir)) }
         if ($PythonDll) { $parameters += @('--python-dll', [IO.Path]::GetFullPath($PythonDll)) }
         if ($Offline) { $parameters += '--offline' }
-        if ($Action -eq 'Smoke') { $parameters += @('--timeout', "$Timeout") }
+        if ($Action -in @('Smoke', 'MCPSmoke')) { $parameters += @('--timeout', "$Timeout") }
         & (Join-Path $bootstrap 'python.exe') @parameters
         $result = $LASTEXITCODE
     } finally {

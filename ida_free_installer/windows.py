@@ -30,7 +30,7 @@ def file_version(path):
     return (ms >> 16, ms & 0xFFFF, ls >> 16, ls & 0xFFFF)
 
 
-def running_target(root):
+def running_target(root, executable="ida.exe"):
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     psapi = ctypes.WinDLL("psapi", use_last_error=True)
     psapi.EnumProcesses.argtypes = [ctypes.POINTER(wt.DWORD), wt.DWORD, ctypes.POINTER(wt.DWORD)]
@@ -44,7 +44,7 @@ def running_target(root):
         raise ctypes.WinError(ctypes.get_last_error())
     if needed.value == ctypes.sizeof(pids):
         raise RuntimeError("Process list truncated; cannot establish that IDA is closed")
-    expected = os.path.normcase(str((root / "ida.exe").resolve()))
+    expected = os.path.normcase(str((root / executable).resolve()))
     found = []
     for pid in pids[:needed.value // ctypes.sizeof(wt.DWORD)]:
         handle = kernel.OpenProcess(0x1000, False, pid)

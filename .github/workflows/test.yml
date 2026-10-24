@@ -19,7 +19,7 @@ jobs:
       - name: PowerShell 5.1 parser check
         shell: powershell
         run: |
-          $scripts = @('Install-IDAPython.ps1', 'scripts/Start-IDA-Free.ps1')
+          $scripts = @('Install-IDAPython.ps1', 'scripts/Start-IDA-Free.ps1', 'scripts/Start-IDA-Free-With-MCP.ps1')
           foreach ($script in $scripts) {
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$null, [ref]$errors) | Out-Null

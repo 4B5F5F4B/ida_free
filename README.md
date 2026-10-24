@@ -1,8 +1,19 @@
-# IDA Free 9.4 + IDAPython
+# IDA Free 9.4 + IDAPython + IDA MCP
 
 给 **Windows x64 的 IDA Free 9.4** 安装匹配的 IDAPython 9.4.0。脚本从官方源下载组件、校验 SHA-256、检查内核导入接口，并配置 Python。**不需要 IDA Pro，也不需要预装 Python，不修改 `ida.exe`、`ida.dll` 或许可证。**
 
 官方并未将 IDAPython 列为 IDA Free 的支持功能。本项目基于特定 Free 9.4 构建的实际验证；安装前会检查版本、架构和 ABI，最终是否可用以 `Smoke` 运行测试为准。[官方说明](https://hex-rays.com/faqs/am-i-getting-access-to-the-ida-development-kits-with-ida-free)
+
+现已提供 [官方 Hex-Rays ida-mcp 的 Free 适配](docs/mcp.md)：独立安装锁定依赖、连接已有 GUI、自动打开 PE/数据库、执行 IDAPython、保存修改和管理多客户端。自动分析由 Free 的 Qt 进程承载，需要 Windows 桌面会话。
+
+完成下面的 IDAPython 安装后，运行：
+
+```powershell
+.\Install-IDAPython.ps1 -Action MCPInstall -IdaDir 'C:\Program Files\IDA Free 9.4'
+.\Install-IDAPython.ps1 -Action MCPSmoke -IdaDir 'C:\Program Files\IDA Free 9.4'
+```
+
+将生成的 `.ida-free-mcp/mcp-config.json` 中的 `ida-free` 项加入客户端 MCP 配置。手动打开 GUI 时使用安装目录内的 `Start-IDA-Free-With-MCP.ps1`。详细用法、卸载和边界见 [MCP 文档](docs/mcp.md)。
 
 ## 在另一台电脑上使用
 
@@ -110,7 +121,7 @@ Free 9.4 仍不接受 Pro 的 `-S` 和 `-A` 自动化参数。本项目使用 ID
 
 ## 开发与测试
 
-后端只使用 Python 标准库，要求 Python 3.11+：
+安装器只使用 Python 标准库，要求 Python 3.11+；MCP 运行依赖由锁文件固定并单独安装：
 
 ```powershell
 python -m unittest discover -s tests -v
