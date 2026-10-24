@@ -14,7 +14,9 @@ class HeadlessInstallTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
+        # Windows runners can expose TEMP through an 8.3 alias; entry.py uses
+        # the resolved installation path, just as the production CLI does.
+        self.root = Path(temp.name).resolve()
         for name in ("ida.exe", "ida.dll"):
             make_fixture(self.root / name)
         self.target = {"core_sha256": {n: downloads.sha256(self.root / n) for n in ("ida.exe", "ida.dll")}}
