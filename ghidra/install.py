@@ -1,5 +1,6 @@
 """Install/verify/remove only this Ghidra plugin's hash-tracked files."""
 import argparse
+import contextlib
 import json
 from pathlib import Path
 import re
@@ -10,7 +11,10 @@ sys.path.insert(0, str(REPO))
 from ida_free_installer import core
 from ida_free_installer.downloads import sha256
 from ida_free_installer.pe import PE
-from sources import LOCK, adapter_hashes
+if __package__:
+    from .sources import LOCK, adapter_hashes
+else:
+    from sources import LOCK, adapter_hashes
 
 MANIFEST = '.ida-free-ghidra/manifest.json'
 
@@ -74,27 +78,36 @@ def verify(root):
     return data
 
 
-def install(root, artifact):
-    root,artifact=Path(root).resolve(),Path(artifact).resolve()
+def preflight(root, artifact):
+    """Validate the entire payload and conflicts before either installer writes."""
     release=bundle(artifact)
-    with core.installation_lock(root):
+    expected={destination(name):digest for name,digest in release['files'].items()}
+    if core.contained(root,MANIFEST).exists():
+        data=read_manifest(root)
+        if data['status']!='uninstalled':
+            verify(root)
+            if {r['path']:r['sha256'] for r in data['files']}!=expected:
+                raise ValueError('Another build is installed; uninstall it before updating')
+            return release, None
+    rows=[]
+    for name,digest in expected.items():
+        path=core.contained(root,name)
+        if path.exists() and (not path.is_file() or sha256(path)!=digest):
+            raise ValueError('Existing file differs; preserving it: '+str(path))
+        rows.append({'path':name,'sha256':digest,'owned':not path.exists()})
+    return release, rows
+
+
+def install(root, artifact, *, locked=False):
+    root,artifact=Path(root).resolve(),Path(artifact).resolve()
+    with contextlib.nullcontext() if locked else core.installation_lock(root):
         target=core.check_target(root)
-        expected={destination(name):digest for name,digest in release['files'].items()}
-        if core.contained(root,MANIFEST).exists():
-            data=read_manifest(root)
-            if data['status']!='uninstalled':
-                verify(root)
-                if {r['path']:r['sha256'] for r in data['files']}!=expected:
-                    raise ValueError('Another build is installed; uninstall it before updating')
-                print('Plugin is already installed and verified')
-                return data
-        rows=[]
-        for name,digest in expected.items():
-            path=core.contained(root,name)
-            if path.exists() and (not path.is_file() or sha256(path)!=digest):
-                raise ValueError('Existing file differs; preserving it: '+str(path))
-            rows.append({'path':name,'sha256':digest,'owned':not path.exists()})
-        data={'schema':1,'root':str(root),'status':'installing','target':target,'sources':LOCK,'files':rows}
+        release,rows=preflight(root,artifact)
+        if rows is None:
+            print('Plugin is already installed and verified')
+            return verify(root)
+        data={'schema':1,'root':str(root),'status':'installing','target':target,'sources':LOCK,
+              'adapter_sha256':release.get('adapter_sha256'),'files':rows}
         core.atomic_json(core.contained(root,MANIFEST),data)
         # Journal precedes writes. On interruption, uninstall removes only
         # matching owned files; unrelated or changed files are preserved.
@@ -108,9 +121,9 @@ def install(root, artifact):
         return data
 
 
-def uninstall(root):
+def uninstall(root, *, locked=False):
     root=Path(root).resolve()
-    with core.installation_lock(root):
+    with contextlib.nullcontext() if locked else core.installation_lock(root):
         data=read_manifest(root)
         core.verify_files(root,data,allow_missing=True)
         for row in reversed(data['files']):

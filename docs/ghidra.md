@@ -34,12 +34,34 @@ pseudo
 
 ## 安装与复制到新电脑
 
+默认安装入口会自动下载锁定源码、在目标电脑编译并部署 Ghidra，同时安装 IDAPython。目标电脑需要已安装的 IDA Free 9.4、Git for Windows（在 PATH 中）和 Visual Studio/Build Tools 的 Desktop development with C++ 工作负载（含 MSVC x64、Windows SDK）。构建工具需自行预装；PowerShell 入口会自动引导 Python，无需预装 Python。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-IDAPython.ps1 -IdaDir 'C:\Program Files\IDA Free 9.4'
+.\Install-IDAPython.ps1 -Action Verify -IdaDir 'C:\Program Files\IDA Free 9.4'
+```
+
+先关闭该目录的 IDA 和 headless MCP worker。在同一 Windows 用户下以足够权限运行，`-IdaDir` 填写另一台电脑的实际路径。默认编译并行数是 6，可传 `-BuildJobs 4`。构建输出保存在 `-CacheDir` 下的 `ghidra/builds/build-*`，源码在 `ghidra/sources`；不依赖开发电脑的绝对路径。缺少构建工具、源码或文件冲突时会报错，构建及冲突预检发生在 IDAPython 安装之前。
+
+单独补装、校验、卸载插件（不更改 IDAPython 和 Python 注册表）：
+
+```powershell
+.\Install-IDAPython.ps1 -Action GhidraInstall -IdaDir 'C:\Program Files\IDA Free 9.4'
+.\Install-IDAPython.ps1 -Action GhidraVerify -IdaDir 'C:\Program Files\IDA Free 9.4'
+.\Install-IDAPython.ps1 -Action GhidraUninstall -IdaDir 'C:\Program Files\IDA Free 9.4'
+```
+
+重复 `Install` / `GhidraInstall` 会校验已安装插件并跳过重新编译。更新到另一构建需先卸载旧插件。`-SkipGhidra` 仅用于 `Install` / `Download`，恢复只处理 IDAPython 的行为。默认 `Verify` 检查 IDAPython 和已安装的 Ghidra，默认 `Uninstall` 会卸载二者；已有 MCP/headless 仍须按主文档先卸载。
+
+离线构建：联网电脑运行 `-Action Download -CacheDir 'D:\ida-free-cache'`，再把仓库和完整缓存（含 `.git`）复制到目标电脑，运行默认安装命令并加 `-CacheDir 'D:\ida-free-cache' -Offline`。仅准备 Ghidra 源码可用 `-Action GhidraDownload`，不需要 IDA 路径或编译器。`-Offline` 禁止下载，包括 Git 部分克隆的隐式拉取。已有干净源码可传 `-GhidraSource 'D:\src\ghidra' -SdkDir 'D:\src\ida-sdk\src'`；提交必须与锁文件一致。
+
 已构建的 `ida-ghidra-12.2-ida94-windows-x64.zip` 包含 DLL、编译好的 Sleigh 处理器描述、Python 包装模块、构建清单及许可证。解压到独立目录，使用与构建对应的本仓库代码安装：
 
 ```powershell
-python ghidra/install.py install --ida-dir 'D:\Program Files\IDA Free 9.4' --artifact 'D:\downloads\ida-ghidra-artifact'
-python ghidra/install.py verify --ida-dir 'D:\Program Files\IDA Free 9.4'
+.\Install-IDAPython.ps1 -IdaDir 'C:\Program Files\IDA Free 9.4' -GhidraArtifact 'D:\downloads\ida-ghidra-artifact'
 ```
+
+该方式无需 Git 或 C++ 编译器；`-GhidraArtifact` 指向包含 `build.json` 的解压目录，不能直接传 ZIP。加 `-Action GhidraInstall` 可仅部署插件。原有 `python ghidra/build.py` / `python ghidra/install.py` 入口仍可使用。
 
 在尚未安装过本插件的新电脑上，GUI 也可以手动安装：把包内 `ida_ghidra.dll` 和整个 `ida_ghidra_data` 文件夹复制到 IDA 的 `plugins` 目录，再重新启动 IDA。需要 Python 调用时，将 `ghidra_decompiler.py` 放入 IDA 的 `python` 目录并配置 IDAPython。手动复制不会生成安装器的归属清单。
 
@@ -52,7 +74,7 @@ python ghidra/install.py verify --ida-dir 'D:\Program Files\IDA Free 9.4'
 
 Python 调用仍需安装 IDAPython；headless MCP 仍需本仓库的 headless 适配环境。单独下载 IDA Free 不会自动包含这些组件。已运行的 GUI 重新打开后会发现插件；headless 新建数据库工作进程可直接导入模块。
 
-安装器校验 Free 9.4、文件哈希和源版本；遇到不同内容的既有文件会停止。它不改写 `ida.exe`、`ida.dll`、`idalib.dll`、许可证、注册表或 MCP 配置。更新时先关闭使用此插件的 IDA/worker，再卸载旧插件并安装新包：
+插件安装器校验 Free 9.4、文件哈希和源版本；遇到不同内容的既有文件会停止。单独的 `GhidraInstall` 不改写 `ida.exe`、`ida.dll`、`idalib.dll`、许可证、注册表或 MCP 配置；默认 `Install` 中的 IDAPython 阶段会配置 Python 注册表。更新时先关闭使用此插件的 IDA/worker，再卸载旧插件并安装新包：
 
 ```powershell
 python ghidra/install.py uninstall --ida-dir 'D:\Program Files\IDA Free 9.4'

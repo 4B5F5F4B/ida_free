@@ -8,7 +8,10 @@ import shutil
 import subprocess
 import sys
 import zipfile
-from sources import LOCK, prepare, verify, adapter_hashes
+if __package__:
+    from .sources import LOCK, prepare, verify, adapter_hashes
+else:
+    from sources import LOCK, prepare, verify, adapter_hashes
 
 REPO=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(REPO))
@@ -29,10 +32,10 @@ EXTRA='sleigh_arch inject_sleigh libdecomp'.split()
 
 def digest(path): return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
-def build(source,sdk,output,jobs=6):
+def build(source,sdk,output,jobs=6,offline=False):
     source,sdk,output=map(lambda p:Path(p).resolve(),(source,sdk,output))
     if not 1<=jobs<=64: raise ValueError('jobs must be 1..64')
-    verify(source,'ghidra'); verify(sdk.parent,'sdk')
+    verify(source,'ghidra',offline=offline); verify(sdk.parent,'sdk',offline=offline)
     cpp=source/'Ghidra/Features/Decompiler/src/decompile/cpp'
     zlib=cpp.parent/'zlib'
     env=compiler_environment()
@@ -126,5 +129,7 @@ if __name__=='__main__':
     p.add_argument('--cache',type=Path,default=REPO/'.cache/ghidra')
     p.add_argument('--output',type=Path,default=REPO/'.test-output/ghidra')
     p.add_argument('--jobs',type=int,default=6)
+    p.add_argument('--offline',action='store_true')
     a=p.parse_args()
-    build(a.ghidra_source or prepare(a.cache,'ghidra'),a.sdk_dir or prepare(a.cache,'sdk'),a.output,a.jobs)
+    build(a.ghidra_source or prepare(a.cache,'ghidra',a.offline),
+          a.sdk_dir or prepare(a.cache,'sdk',a.offline),a.output,a.jobs,a.offline)

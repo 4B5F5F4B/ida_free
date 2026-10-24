@@ -1,8 +1,10 @@
-# IDA Free 9.4 + IDAPython + IDA MCP
+# IDA Free 9.4 + IDAPython + Ghidra + IDA MCP
 
 现已提供 [Ghidra 12.2 本地反编译插件](docs/ghidra.md)：原生 DLL 支持 x86/x64，GUI 使用 `F5`，headless MCP 通过 `ghidra_decompiler.get_pseudocode(f)` 获取伪代码。运行时不需要 Java、Hex-Rays 反编译器或云服务。
 
 给 **Windows x64 的 IDA Free 9.4** 安装匹配的 IDAPython 9.4.0。脚本从官方源下载组件、校验 SHA-256、检查内核导入接口，并配置 Python。**不需要 IDA Pro，也不需要预装 Python，不修改 `ida.exe`、`ida.dll` 或许可证。**
+
+默认 `Install` 现在还会在目标电脑下载锁定的 Ghidra/IDA SDK 源码、编译 Ghidra 原生反编译插件并安装到 `-IdaDir`。需要 Git for Windows（`git` 在 PATH 中）和 Visual Studio/Build Tools 的 **Desktop development with C++** 工作负载（含 MSVC x64 和 Windows SDK）。这些构建工具需预先安装；脚本不会自动安装它们。只安装 IDAPython 可加 `-SkipGhidra`；已有匹配构建包可加 `-GhidraArtifact`，无需 Git/MSVC。详见 [Ghidra 安装说明](docs/ghidra.md)。
 
 官方并未将 IDAPython 列为 IDA Free 的支持功能。本项目基于特定 Free 9.4 构建的实际验证；安装前会检查版本、架构和 ABI，最终是否可用以 `Smoke` 运行测试为准。[官方说明](https://hex-rays.com/faqs/am-i-getting-access-to-the-ida-development-kits-with-ida-free)
 
@@ -22,12 +24,14 @@
 前提：已安装并能正常启动 IDA Free 9.4，许可证已由使用者自行配置。使用 64 位 Windows PowerShell 5.1 或 PowerShell 7。**IDA 的安装路径使用英文/ASCII 字符，允许空格**；本机原版 Free 在中文路径下不能加载自带 DLL，脚本会提前拒绝这种目标路径。
 
 1. 下载本仓库 ZIP 并解压，或使用有权限的 GitHub 账号克隆私有仓库。
-2. 关闭目标安装目录里的 IDA，打开 PowerShell，进入本仓库。
+2. 确认上述 Git/MSVC 构建工具已就绪，关闭目标安装目录里的 IDA 和 headless MCP worker，打开 PowerShell，进入本仓库。
 3. 运行以下命令，将路径替换为目标电脑实际的安装目录：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-IDAPython.ps1 -IdaDir 'C:\Program Files\IDA Free 9.4'
 ```
+
+首次安装会编译 Ghidra C++ 核心和 Sleigh 描述，耗时取决于网络和 CPU，可用 `-BuildJobs 4` 调整并行数（默认 6）。编译和插件文件冲突检查在写入 IDAPython 之前执行。成功后 `plugins/ida_ghidra.dll`、`plugins/ida_ghidra_data/` 和 `python/ghidra_decompiler.py` 均位于指定 IDA 目录；重启 IDA，在 x86/x64 函数中按 `F5` 使用本地反编译。
 
 写入 `Program Files` 通常需要管理员权限，请在**同一 Windows 用户账号**下提升 PowerShell 权限；不要切换为另一个管理员账号，因为 Python 设置写入当前用户的 HKCU。`-ExecutionPolicy Bypass` 只用于这一次进程，不改变系统执行策略。
 
@@ -80,10 +84,12 @@ IDAPython 通过 `HKCU\Software\Hex-Rays\IDA\Python3TargetDLL` 选取运行库�
 ```
 
 - 重复运行 `Install` 会校验现有清单，不重复覆盖文件。要更换 Python，先 `Uninstall` 再带 `-PythonDll` 安装。
+- 已安装的 Ghidra 会校验完整性并跳过编译；更新插件需先 `GhidraUninstall`。`Verify` 同时检查已安装的 Ghidra；`Uninstall` 先卸载归属本工具的 Ghidra，再卸载 IDAPython。单独管理插件可使用 `GhidraInstall`、`GhidraVerify`、`GhidraUninstall`。
 - 已有文件与发布包完全一致时会接管校验，但标记为“原已存在”，卸载时保留；内容不同则在写入前停止。
 - 卸载只移除本工具新安装且未被修改的文件。用户修改过的文件会导致卸载停止，避免丢失改动。
 - 仅当共享注册表值仍等于本次安装的值时，卸载才恢复旧值；用户后来选择的其他 Python 会保留。旧 DLL 已不存在时不会恢复无效路径。
 - 清单在写入文件前落盘。安装中断后可运行 `Uninstall` 恢复，再重试。写入失败会尝试自动回滚。
+- 两个组件各自记录安装清单。如果 IDAPython 成功、Ghidra 写入中断，整体命令返回失败并保留可用的 IDAPython；按提示执行 `GhidraUninstall` 清理中断状态后重试 `Install`。
 - 缓存、测试数据库、日志和生成的 `__pycache__` 会保留。安装目录中的 `.ida-free-idapython/manifest.json`、`last-smoke.json` 和 `tests/` 可用于诊断。
 
 `Verify` 校验文件完整性和配置；`Smoke` 才是实际加载及执行验证，二者不能互相替代。
@@ -95,6 +101,8 @@ IDAPython 通过 `HKCU\Software\Hex-Rays\IDA\Python3TargetDLL` 选取运行库�
 ```powershell
 .\Install-IDAPython.ps1 -Action Download -CacheDir 'D:\ida-free-cache'
 ```
+
+默认 `Download` 同时准备 IDAPython/Python 组件及锁定的 Ghidra/IDA SDK 源码，需要 Git，不需要编译器。离线目标电脑仍需 Git 和 MSVC/Windows SDK；完整复制缓存中的 `ghidra/sources`，包括隐藏的 `.git` 目录。只准备 IDAPython 可加 `-SkipGhidra`，离线安装时也须加上该参数。
 
 将仓库代码和缓存目录一同复制到另一台电脑：
 

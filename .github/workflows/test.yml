@@ -12,8 +12,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Build Ghidra 12.2 plugin from pinned public sources
-        run: python ghidra/build.py --output .test-output/ghidra --jobs 4
+      - name: Download Ghidra and SDK with the installer
+        run: python installer.py ghidradownload --cache-dir .cache
+      - name: Build Ghidra 12.2 offline from the prepared cache
+        run: python ghidra/build.py --offline --cache .cache/ghidra/sources --output .test-output/ghidra --jobs 4
       - uses: actions/upload-artifact@v4
         with:
           name: ida-ghidra-12.2-ida94-${{ github.sha }}
