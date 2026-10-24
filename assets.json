@@ -1,0 +1,20 @@
+{
+  "idapython": {
+    "filename": "idapython-9.4.0-sdk.1-windows.zip",
+    "url": "https://github.com/HexRaysSA/ida-sdk/releases/download/v9.4.0-sdk.1/idapython-windows.zip",
+    "sha256": "1e126105606bd360acfb67c80c507737464977eb1e5f23bfb83687c51d90e85f",
+    "max_bytes": 33554432
+  },
+  "config": {
+    "filename": "idapython-9.4.0-sdk.1.cfg",
+    "url": "https://raw.githubusercontent.com/HexRaysSA/ida-sdk/2a9143f2f4abd7f54fe20d1e40fb68391d19c4cb/src/plugins/idapython/idapython.cfg",
+    "sha256": "0facf8fe85b7308f840d6dc839552b141e0a6ba7a04c7f38a88e0e4be4e6fc7e",
+    "max_bytes": 65536
+  },
+  "python": {
+    "filename": "python-3.13.17-embed-amd64.zip",
+    "url": "https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip",
+    "sha256": "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38",
+    "max_bytes": 33554432
+  }
+}
