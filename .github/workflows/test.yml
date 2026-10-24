@@ -5,6 +5,20 @@ on:
 permissions:
   contents: read
 jobs:
+  ghidra:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build Ghidra 12.2 plugin from pinned public sources
+        run: python ghidra/build.py --output .test-output/ghidra --jobs 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ida-ghidra-12.2-ida94-${{ github.sha }}
+          path: .test-output/ghidra/ida-ghidra-12.2-ida94-windows-x64.zip
+          if-no-files-found: error
   native:
     runs-on: windows-latest
     steps:

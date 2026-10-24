@@ -1,5 +1,7 @@
 # IDA Free 9.4 + IDAPython + IDA MCP
 
+现已提供 [Ghidra 12.2 本地反编译插件](docs/ghidra.md)：原生 DLL 支持 x86/x64，GUI 使用 `F5`，headless MCP 通过 `ghidra_decompiler.get_pseudocode(f)` 获取伪代码。运行时不需要 Java、Hex-Rays 反编译器或云服务。
+
 给 **Windows x64 的 IDA Free 9.4** 安装匹配的 IDAPython 9.4.0。脚本从官方源下载组件、校验 SHA-256、检查内核导入接口，并配置 Python。**不需要 IDA Pro，也不需要预装 Python，不修改 `ida.exe`、`ida.dll` 或许可证。**
 
 官方并未将 IDAPython 列为 IDA Free 的支持功能。本项目基于特定 Free 9.4 构建的实际验证；安装前会检查版本、架构和 ABI，最终是否可用以 `Smoke` 运行测试为准。[官方说明](https://hex-rays.com/faqs/am-i-getting-access-to-the-ida-development-kits-with-ida-free)

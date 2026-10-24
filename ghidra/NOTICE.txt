@@ -1,0 +1,21 @@
+IDA Free Ghidra adapter
+
+This independent adapter uses the native SleighArchitecture / LoadImage design
+demonstrated by Chris Eagle and Kara Nance's blc project:
+https://github.com/cseagle/blc
+Reference revision: ac3806981790f8d40faeea505b7bc1f8358180bf
+The blc implementation is not copied into or linked with this adapter.
+
+The DLL statically includes Ghidra 12.2's C++ decompiler (Apache-2.0) and
+Ghidra's bundled zlib 1.3.1 (zlib license). See the accompanying notices.
+Ghidra source: https://github.com/NationalSecurityAgency/ghidra
+Commit: 8ca9077040cc43cd790babcfccf19475622a3e9a
+
+build.py generates two marked modifications without editing the source checkout:
+1. slghscan.cc: stoul -> stoull, because Windows unsigned long is 32 bits
+   and Sleigh constants are 64 bits.
+2. action.cc: cooperative timeout/cancellation checks at Action::perform and
+   ActionPool::processOp boundaries.
+
+The adapter is built using the public IDA 9.4 SDK. It does not contain IDA,
+Hex-Rays decompiler binaries, licenses, or code from IDA Pro.

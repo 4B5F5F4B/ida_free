@@ -1,0 +1,10 @@
+{
+  "ghidra_version": "12.2",
+  "ghidra_repository": "https://github.com/NationalSecurityAgency/ghidra.git",
+  "ghidra_tag": "Ghidra_12.2_build",
+  "ghidra_commit": "8ca9077040cc43cd790babcfccf19475622a3e9a",
+  "sdk_repository": "https://github.com/HexRaysSA/ida-sdk.git",
+  "sdk_tag": "v9.4.0-sdk.1",
+  "sdk_commit": "2a9143f2f4abd7f54fe20d1e40fb68391d19c4cb",
+  "reference": "https://github.com/cseagle/blc/tree/ac3806981790f8d40faeea505b7bc1f8358180bf"
+}

@@ -80,6 +80,8 @@ TOML 客户端使用相同 `command` 和 `args`。现有客户端不会因安装
 
 ## 验证与边界
 
+需要本地伪代码时，可另行安装 [Ghidra 12.2 原生插件](ghidra.md)，在 `execute_python` 中调用 `ghidra_decompiler.get_pseudocode(f)`。`db.functions.get_pseudocode(f)` 仍是 Hex-Rays 接口，不会自动使用 Ghidra。
+
 `HeadlessSmoke` 启动真实 MCP stdio 服务并调用全部六个工具。每次创建新样本/数据库，检查以下行为后才写入成功结果：
 
 - `backend=idalib`、Free 9.4 内核的实际模块路径、宿主 ABI、Python 进程，以及无 Qt 模块/窗口。
@@ -91,7 +93,7 @@ TOML 客户端使用相同 `command` 和 `args`。现有客户端不会因安装
 
 报告：`.ida-free-headless/last-smoke.json`；每次测试独立记录在 `tests/<nonce>/`。MCP 日志在 `logs/sessions/`，原生工作进程日志在 `nexus/logs/`。`HeadlessVerify` 校验安装完整性，不能替代实际运行测试。
 
-这是静态分析用宿主。GUI 控件、调试器、签名文件生成和一般 UI 插件不在支持范围；`make_signatures` 明确返回不支持。Free 的云反编译仍取决于原版组件、网络和授权，本次验证不宣称云反编译成功。内核的批处理开关保持关闭，宿主拒绝 `-A/-B/-S`；无窗口运行由原生 UI 分派实现。需要额外交互的加载器、许可证或插件可能失败，应查看日志。
+这是静态分析用宿主。GUI 控件、调试器、签名文件生成和一般 UI 插件不在支持范围；`make_signatures` 明确返回不支持。默认宿主不提供本地 Hex-Rays 反编译能力；Ghidra 插件提供独立的本地文本接口。内核的批处理开关保持关闭，宿主拒绝 `-A/-B/-S`；无窗口运行由原生 UI 分派实现。需要额外交互的加载器、许可证或插件可能失败，应查看日志。
 
 CI 在 Windows Python 3.11/3.13 上检查安装事务和脚本语法，另外从公开 SDK 构建并保存本项目的原生产物。CI 没有 IDA/许可证，真实逆向分析测试由本地合法安装完成；同机独立目录测试不等同于已在另一台实体电脑验证。
 
