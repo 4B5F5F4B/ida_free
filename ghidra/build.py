@@ -108,6 +108,7 @@ def build(source,sdk,output,jobs=6,offline=False,package_cache=None):
     if pe.machine!=0x8664 or not {'PLUGIN','ida_ghidra_decompile','ida_ghidra_error','ida_ghidra_version'}<=pe.exports():
         raise ValueError('Invalid plugin architecture or exports')
     shutil.copy2(REPO/'ghidra/ghidra_decompiler.py',artifact/'ghidra_decompiler.py')
+    shutil.copy2(REPO/'ghidra/ida_free_ghidra_hexrays.py',artifact/'ida_free_ghidra_hexrays.py')
     shutil.copy2(REPO/'ghidra/ida_free_ghidra_domain.py',artifact/'ida_free_ghidra_domain.py')
     licenses=artifact/'ida_ghidra_data/licenses'; licenses.mkdir(exist_ok=True)
     for source_name,target_name in [('LICENSE','Ghidra-LICENSE.txt'),('NOTICE','Ghidra-NOTICE.txt')]:
@@ -116,7 +117,8 @@ def build(source,sdk,output,jobs=6,offline=False,package_cache=None):
     shutil.copy2(REPO/'LICENSE',licenses/'Adapter-LICENSE.txt')
     shutil.copy2(REPO/'ghidra/NOTICE.txt',licenses/'Adapter-NOTICE.txt')
     payload=[artifact/'ida_ghidra.dll',artifact/'ghidra_decompiler.py',
-             artifact/'ida_free_ghidra_domain.py',*domain_payload]+list(licenses.iterdir())
+             artifact/'ida_free_ghidra_domain.py',artifact/'ida_free_ghidra_hexrays.py',
+             *domain_payload]+list(licenses.iterdir())
     payload+=sorted(p for p in languages.iterdir() if p.suffix in ('.sla','.cspec','.pspec','.ldefs'))
     manifest={'schema':1,'sources':LOCK,
               'adapter_sha256':adapter_hashes(),

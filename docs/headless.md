@@ -81,7 +81,7 @@ TOML 客户端使用相同 `command` 和 `args`。现有客户端不会因安装
 
 ## 验证与边界
 
-安装 [Ghidra 12.2 原生插件](ghidra.md) 后，`execute_python` 中的 `db.pseudocode.get_text(f)` 默认使用本地 Ghidra，返回 `List[str]`；也可调用 `ghidra_decompiler.get_pseudocode(f)` 获取完整字符串。`db.functions.get_pseudocode(f)` 和 `db.pseudocode.decompile(f)` 仍是 Hex-Rays 对象接口。
+安装 [Ghidra 12.2 原生插件](ghidra.md) 后，`execute_python` 中的 `db.pseudocode.get_text(f)` 默认使用本地 Ghidra，返回 `List[str]`；`db.functions.get_pseudocode(f)` 和 `db.pseudocode.decompile(f)` 返回可用 `str()` / `.to_text()` 读取的 `PseudocodeFunction`，底层 `ida_hexrays.decompile(f)` 也使用 Ghidra。也可调用 `ghidra_decompiler.get_pseudocode(f)` 获取完整字符串。结果只提供文本，不包含原生 Hex-Rays ctree/microcode。
 
 `HeadlessSmoke` 启动真实 MCP stdio 服务并调用全部六个工具。每次创建新样本/数据库，检查以下行为后才写入成功结果：
 

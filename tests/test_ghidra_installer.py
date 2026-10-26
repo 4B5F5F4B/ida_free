@@ -20,6 +20,7 @@ class GhidraInstallerTests(unittest.TestCase):
         self.payload={'ida_ghidra.dll':b'native plugin',
                       'ghidra_decompiler.py':b'python wrapper',
                       'ida_free_ghidra_domain.py':b'Free-only domain adapter',
+                      'ida_free_ghidra_hexrays.py':b'Free-only lower-level adapter',
                       'domain-site/ida_domain/pseudocode.py':b'unmodified upstream library',
                       'ida_ghidra_data/languages/x86.sla':b'sleigh specification'}
         self.files={}
@@ -49,12 +50,15 @@ class GhidraInstallerTests(unittest.TestCase):
         ghidra_install.install(self.root,self.artifact)
         self.assertEqual((self.root/'plugins/ida_free_ghidra_domain.py').read_bytes(),
                          self.payload['ida_free_ghidra_domain.py'])
+        self.assertEqual((self.root/'python/ida_free_ghidra_hexrays.py').read_bytes(),
+                         self.payload['ida_free_ghidra_hexrays.py'])
         self.assertEqual((self.root/'.ida-free-ghidra/site/ida_domain/pseudocode.py').read_bytes(),
                          self.payload['domain-site/ida_domain/pseudocode.py'])
         ghidra_install.uninstall(self.root)
         self.assertTrue(existing.is_file()); self.assertEqual(unrelated.read_bytes(),b'user code')
         self.assertFalse((self.root/'plugins/ida_ghidra.dll').exists())
         self.assertFalse((self.root/'plugins/ida_free_ghidra_domain.py').exists())
+        self.assertFalse((self.root/'python/ida_free_ghidra_hexrays.py').exists())
         self.assertFalse((self.root/'.ida-free-ghidra/site/ida_domain/pseudocode.py').exists())
 
     def test_preexisting_domain_adapter_is_preserved_on_uninstall(self):

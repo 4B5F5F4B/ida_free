@@ -1,22 +1,11 @@
-"""Use local Ghidra for ida-domain text in this IDA Free installation only.
-
-The shared ida_domain package is never written to. Its ctree APIs remain
-unchanged; only Pseudocode.get_text is adapted in this IDA process.
-"""
-from __future__ import annotations
-
+"""Enable the local Ghidra ida_hexrays backend and Free's ida_domain packages."""
 import importlib.util
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, List, Union
 
 import ida_diskio
 import ida_idaapi
 import ida_kernwin
-
-if TYPE_CHECKING:
-    from ida_funcs import func_t
-
 
 def _belongs_to_this_installation() -> bool:
     return (
@@ -25,50 +14,15 @@ def _belongs_to_this_installation() -> bool:
     )
 
 
-def _ghidra_get_text(
-    self,
-    ea_or_func: Union[int, func_t],
-    remove_tags: bool = True,
-) -> List[str]:
-    """Return local Ghidra pseudocode as lines, accepting an address or func_t.
-
-    remove_tags strips IDA formatting tags when requested; Ghidra normally
-    returns plain text. Backend failures raise PseudocodeError.
-    """
-    import ida_lines
-    from ida_funcs import func_t
-    from ida_domain.pseudocode import PseudocodeError
-
-    try:
-        import ghidra_decompiler
-    except ImportError as exc:
-        raise PseudocodeError(
-            f'Ghidra backend is unavailable: {exc}. '
-            'Install ghidra_decompiler.py in the IDA Free python directory.'
-        ) from exc
-
-    ea = ea_or_func.start_ea if isinstance(ea_or_func, func_t) else ea_or_func
-    try:
-        text = ghidra_decompiler.get_pseudocode(ea)
-    except ghidra_decompiler.GhidraError as exc:
-        raise PseudocodeError(
-            f'Ghidra failed to decompile function at 0x{ea:x}: {exc}',
-            errea=ea,
-        ) from exc
-
-    lines = text.splitlines()
-    return [ida_lines.tag_remove(line) for line in lines] if remove_tags else lines
-
-
 class GhidraDomainPlugin(ida_idaapi.plugin_t):
     flags = ida_idaapi.PLUGIN_FIX | ida_idaapi.PLUGIN_HIDE
-    comment = 'IDA Free local Ghidra backend for db.pseudocode.get_text'
+    comment = 'IDA Free local Ghidra backend for IDAPython decompilation'
     help = ''
-    wanted_name = 'IDA Free Ghidra Domain Text'
+    wanted_name = 'IDA Free Ghidra Python Backend'
     wanted_hotkey = ''
 
     def init(self):
-        self._handler = None
+        self._bindings = []
         if not _belongs_to_this_installation():
             return ida_idaapi.PLUGIN_SKIP
         # Direct GUI startup may not have a venv on sys.path. Use the packages
@@ -82,27 +36,21 @@ class GhidraDomainPlugin(ida_idaapi.plugin_t):
                         sys.path.append(str(site))
                     break
         try:
-            from ida_domain.base import check_db_open
-            from ida_domain.pseudocode import Pseudocode
-        except ImportError as exc:
-            ida_kernwin.msg(f'[IDA Free Ghidra] ida-domain unavailable: {exc}\n')
+            import ida_free_ghidra_hexrays
+            self._bindings = ida_free_ghidra_hexrays.install()
+        except (ImportError, ValueError) as exc:
+            ida_kernwin.msg(f'[IDA Free Ghidra] Python backend unavailable: {exc}\n')
             return ida_idaapi.PLUGIN_SKIP
-
-        self._previous = Pseudocode.get_text
-        self._replacement = check_db_open(_ghidra_get_text)
-        self._replacement.__name__ = 'get_text'
-        self._replacement.__qualname__ = 'Pseudocode.get_text'
-        Pseudocode.get_text = self._replacement
-        self._handler = Pseudocode
         return ida_idaapi.PLUGIN_KEEP
 
     def run(self, arg):
         pass
 
     def term(self):
-        if self._handler is not None and self._handler.get_text is self._replacement:
-            self._handler.get_text = self._previous
-        self._handler = None
+        if self._bindings:
+            import ida_free_ghidra_hexrays
+            ida_free_ghidra_hexrays.uninstall(self._bindings)
+            self._bindings = []
 
 
 def PLUGIN_ENTRY():

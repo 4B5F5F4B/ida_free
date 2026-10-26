@@ -1,6 +1,6 @@
 # IDA Free 9.4 版本增强
 
-现已提供 [Ghidra 12.2 本地反编译插件](docs/ghidra.md)：原生 DLL 支持 x86/x64，GUI 使用 `F5`，IDAPython/headless MCP 的 `db.pseudocode.get_text(f)` 默认通过 Ghidra 获取伪代码。安装包附带 Free 独立的 ida-domain 依赖和启动适配，不修改 IDA Pro 的 Python 库。运行时不需要 Java、Hex-Rays 反编译器或云服务。
+现已提供 [Ghidra 12.2 本地反编译插件](docs/ghidra.md)：原生 DLL 支持 x86/x64，GUI 使用 `F5`，IDAPython/headless MCP 的 `ida_hexrays.decompile()`、`db.functions.get_pseudocode()` 和 `db.pseudocode.get_text()` 默认通过 Ghidra 获取伪代码。安装包附带 Free 独立的 ida-domain 依赖和启动适配，不修改 IDA Pro 的 Python 库。运行时不需要 Java、Hex-Rays 反编译器或云服务。
 
 给 **Windows x64 的 IDA Free 9.4** 安装匹配的 IDAPython 9.4.0。脚本从官方源下载组件、校验 SHA-256、检查内核导入接口，并配置 Python。**不需要 IDA Pro，也不需要预装 Python，不修改 `ida.exe`、`ida.dll` 或许可证。**
 
@@ -66,9 +66,10 @@ print(idaapi.get_kernel_version(), sys.version)
 from ida_domain import Database
 db = Database.open()
 print("\n".join(db.pseudocode.get_text(0x140001000)))  # 替换为实际函数地址
+print(db.functions.get_pseudocode(0x140001000))
 ```
 
-返回类型仍是 `List[str]`，支持 `func_t` 和 `remove_tags` 参数。适配仅修改当前 Free 进程的文本接口；`decompile()` / ctree 等对象接口仍需要 Hex-Rays。升级此前的 Ghidra 构建时，先执行 `GhidraUninstall`，再重新 `Install` / `GhidraInstall`。
+`get_text()` 返回 `List[str]`，支持 `func_t` 和 `remove_tags` 参数；`db.functions.get_pseudocode()` / `db.pseudocode.decompile()` 返回可用 `str()`、`.to_text()` 读取的 `PseudocodeFunction`。适配接入当前 Free 进程的 `ida_hexrays` 底层反编译入口，提供 Ghidra 文本，不提供 Hex-Rays ctree/microcode。升级此前的 Ghidra 构建时，先执行 `GhidraUninstall`，再重新 `Install` / `GhidraInstall`。
 
 ## Python 与共享配置
 

@@ -79,12 +79,16 @@ original=gh.get_pseudocode(f)
 domain_text=db.pseudocode.get_text(ea)
 assert domain_text==original.splitlines(),domain_text
 assert db.pseudocode.get_text(f,remove_tags=False)==domain_text
+assert db.functions.get_pseudocode(ea).to_text()==domain_text
+assert db.pseudocode.decompile(f).to_text()==domain_text
+import ida_hexrays
+assert str(ida_hexrays.decompile(f)).splitlines()==domain_text
 from ida_domain.pseudocode import PseudocodeError
 try:
     db.pseudocode.get_text(0)
     raise AssertionError('Invalid address accepted by ida-domain')
 except PseudocodeError as error:
-    assert isinstance(error.__cause__,gh.GhidraError)
+    assert error.errea==0 and 'Ghidra' in str(error)
 assert 'param_1 + param_2' in original or 'param_2 + param_1' in original, original
 assert ':windows /' in original, original
 assert ida_name.set_name(ea,'ghidra_add',ida_name.SN_CHECK)
