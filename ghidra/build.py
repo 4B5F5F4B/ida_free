@@ -10,8 +10,10 @@ import sys
 import zipfile
 if __package__:
     from .sources import LOCK, prepare, verify, adapter_hashes
+    from . import domain
 else:
     from sources import LOCK, prepare, verify, adapter_hashes
+    import domain
 
 REPO=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(REPO))
@@ -32,7 +34,7 @@ EXTRA='sleigh_arch inject_sleigh libdecomp'.split()
 
 def digest(path): return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
-def build(source,sdk,output,jobs=6,offline=False):
+def build(source,sdk,output,jobs=6,offline=False,package_cache=None):
     source,sdk,output=map(lambda p:Path(p).resolve(),(source,sdk,output))
     if not 1<=jobs<=64: raise ValueError('jobs must be 1..64')
     verify(source,'ghidra',offline=offline); verify(sdk.parent,'sdk',offline=offline)
@@ -42,6 +44,7 @@ def build(source,sdk,output,jobs=6,offline=False):
     tools=Path(next(v for k,v in env.items() if k.upper()=='VCTOOLSINSTALLDIR'))/'bin/Hostx64/x64'
     obj=output/'obj'; obj.mkdir(parents=True,exist_ok=True)
     artifact=output/'artifact'; artifact.mkdir(exist_ok=True)
+    domain_payload=domain.stage(package_cache or REPO/'.cache', artifact/'domain-site', offline)
     names=sorted(set(CORE+DECCORE+SLEIGH+SLACOMP+EXTRA))
     sources=[cpp/(n+'.cc') for n in names]+sorted(zlib.glob('*.c'))+list((REPO/'ghidra').glob('*.cpp'))
     # Upstream 12.2's native lexer uses stoul for uint64_t. Windows long is
@@ -105,13 +108,15 @@ def build(source,sdk,output,jobs=6,offline=False):
     if pe.machine!=0x8664 or not {'PLUGIN','ida_ghidra_decompile','ida_ghidra_error','ida_ghidra_version'}<=pe.exports():
         raise ValueError('Invalid plugin architecture or exports')
     shutil.copy2(REPO/'ghidra/ghidra_decompiler.py',artifact/'ghidra_decompiler.py')
+    shutil.copy2(REPO/'ghidra/ida_free_ghidra_domain.py',artifact/'ida_free_ghidra_domain.py')
     licenses=artifact/'ida_ghidra_data/licenses'; licenses.mkdir(exist_ok=True)
     for source_name,target_name in [('LICENSE','Ghidra-LICENSE.txt'),('NOTICE','Ghidra-NOTICE.txt')]:
         shutil.copy2(source/source_name,licenses/target_name)
     shutil.copy2(zlib/'zlib.h',licenses/'zlib-license-and-header.txt')
     shutil.copy2(REPO/'LICENSE',licenses/'Adapter-LICENSE.txt')
     shutil.copy2(REPO/'ghidra/NOTICE.txt',licenses/'Adapter-NOTICE.txt')
-    payload=[artifact/'ida_ghidra.dll',artifact/'ghidra_decompiler.py']+list(licenses.iterdir())
+    payload=[artifact/'ida_ghidra.dll',artifact/'ghidra_decompiler.py',
+             artifact/'ida_free_ghidra_domain.py',*domain_payload]+list(licenses.iterdir())
     payload+=sorted(p for p in languages.iterdir() if p.suffix in ('.sla','.cspec','.pspec','.ldefs'))
     manifest={'schema':1,'sources':LOCK,
               'adapter_sha256':adapter_hashes(),
@@ -127,9 +132,10 @@ if __name__=='__main__':
     p.add_argument('--ghidra-source',type=Path)
     p.add_argument('--sdk-dir',type=Path)
     p.add_argument('--cache',type=Path,default=REPO/'.cache/ghidra')
+    p.add_argument('--package-cache',type=Path,default=REPO/'.cache')
     p.add_argument('--output',type=Path,default=REPO/'.test-output/ghidra')
     p.add_argument('--jobs',type=int,default=6)
     p.add_argument('--offline',action='store_true')
     a=p.parse_args()
     build(a.ghidra_source or prepare(a.cache,'ghidra',a.offline),
-          a.sdk_dir or prepare(a.cache,'sdk',a.offline),a.output,a.jobs,a.offline)
+          a.sdk_dir or prepare(a.cache,'sdk',a.offline),a.output,a.jobs,a.offline,a.package_cache)

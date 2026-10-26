@@ -20,8 +20,10 @@ MANIFEST = '.ida-free-ghidra/manifest.json'
 
 
 def destination(name):
-    if name=='ida_ghidra.dll': return 'plugins/'+name
+    if name in ('ida_ghidra.dll','ida_free_ghidra_domain.py'): return 'plugins/'+name
     if name=='ghidra_decompiler.py': return 'python/'+name
+    if name.startswith('domain-site/') and name[len('domain-site/'):]:
+        return '.ida-free-ghidra/site/'+name[len('domain-site/'):]
     if name.startswith('ida_ghidra_data/') and len(name.split('/'))==3:
         category, filename = name.split('/')[1:]
         if category=='languages' and Path(filename).suffix in ('.sla','.cspec','.pspec','.ldefs'):
@@ -37,7 +39,9 @@ def bundle(folder):
     expected=adapter_hashes()
     if data.get('schema')!=1 or data.get('sources')!=LOCK or data.get('adapter_sha256')!=expected:
         raise ValueError('Artifact does not match these adapter/upstream sources; rebuild')
-    required={'ida_ghidra.dll','ghidra_decompiler.py',
+    required={'ida_ghidra.dll','ghidra_decompiler.py','ida_free_ghidra_domain.py',
+              'domain-site/ida_domain/__init__.py','domain-site/ida_domain/pseudocode.py',
+              'domain-site/packaging/__init__.py','domain-site/typing_extensions.py',
               'ida_ghidra_data/languages/x86.sla','ida_ghidra_data/languages/x86-64.sla',
               'ida_ghidra_data/languages/x86.ldefs','ida_ghidra_data/languages/x86win.cspec',
               'ida_ghidra_data/languages/x86-64-win.cspec'}
@@ -63,6 +67,7 @@ def read_manifest(root):
         name=row['path']
         if name.startswith('plugins/'): source=name[len('plugins/'):]
         elif name=='python/ghidra_decompiler.py': source='ghidra_decompiler.py'
+        elif name.startswith('.ida-free-ghidra/site/'): source='domain-site/'+name[len('.ida-free-ghidra/site/'):]
         else: raise ValueError('Invalid installed path')
         if destination(source)!=name or name.casefold() in seen or type(row['owned']) is not bool or not re.fullmatch('[a-f0-9]{64}',row['sha256']):
             raise ValueError('Invalid installation file record')

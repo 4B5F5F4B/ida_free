@@ -19,6 +19,8 @@ class GhidraInstallerTests(unittest.TestCase):
         self.artifact=Path(temporary.name)/'artifact'; self.artifact.mkdir()
         self.payload={'ida_ghidra.dll':b'native plugin',
                       'ghidra_decompiler.py':b'python wrapper',
+                      'ida_free_ghidra_domain.py':b'Free-only domain adapter',
+                      'domain-site/ida_domain/pseudocode.py':b'unmodified upstream library',
                       'ida_ghidra_data/languages/x86.sla':b'sleigh specification'}
         self.files={}
         for name,content in self.payload.items():
@@ -45,9 +47,30 @@ class GhidraInstallerTests(unittest.TestCase):
         unrelated=self.root/'python/user.py'; unrelated.write_bytes(b'user code')
         ghidra_install.install(self.root,self.artifact)
         ghidra_install.install(self.root,self.artifact)
+        self.assertEqual((self.root/'plugins/ida_free_ghidra_domain.py').read_bytes(),
+                         self.payload['ida_free_ghidra_domain.py'])
+        self.assertEqual((self.root/'.ida-free-ghidra/site/ida_domain/pseudocode.py').read_bytes(),
+                         self.payload['domain-site/ida_domain/pseudocode.py'])
         ghidra_install.uninstall(self.root)
         self.assertTrue(existing.is_file()); self.assertEqual(unrelated.read_bytes(),b'user code')
         self.assertFalse((self.root/'plugins/ida_ghidra.dll').exists())
+        self.assertFalse((self.root/'plugins/ida_free_ghidra_domain.py').exists())
+        self.assertFalse((self.root/'.ida-free-ghidra/site/ida_domain/pseudocode.py').exists())
+
+    def test_preexisting_domain_adapter_is_preserved_on_uninstall(self):
+        existing=self.root/'plugins/ida_free_ghidra_domain.py'; existing.parent.mkdir()
+        existing.write_bytes(self.payload['ida_free_ghidra_domain.py'])
+        ghidra_install.install(self.root,self.artifact)
+        ghidra_install.uninstall(self.root)
+        self.assertEqual(existing.read_bytes(),self.payload['ida_free_ghidra_domain.py'])
+
+    def test_modified_domain_adapter_blocks_uninstall(self):
+        ghidra_install.install(self.root,self.artifact)
+        existing=self.root/'plugins/ida_free_ghidra_domain.py'
+        existing.write_bytes(b'user adapter')
+        with self.assertRaisesRegex(ValueError,'missing or modified'):
+            ghidra_install.uninstall(self.root)
+        self.assertTrue((self.root/'plugins/ida_ghidra.dll').is_file())
 
     def test_modified_file_blocks_all_removal(self):
         ghidra_install.install(self.root,self.artifact)
@@ -56,6 +79,15 @@ class GhidraInstallerTests(unittest.TestCase):
             ghidra_install.uninstall(self.root)
         self.assertEqual(changed.read_bytes(),b'local edit')
         self.assertTrue((self.root/'plugins/ida_ghidra.dll').is_file())
+
+    def test_manifest_cannot_escape_private_site(self):
+        ghidra_install.install(self.root,self.artifact)
+        path=self.root/ghidra_install.MANIFEST
+        data=json.loads(path.read_text())
+        data['files'][0]['path']='.ida-free-ghidra/site/../../ida.dll'
+        path.write_text(json.dumps(data))
+        with self.assertRaises(ValueError): ghidra_install.uninstall(self.root)
+        self.assertEqual((self.root/'ida.dll').read_bytes(),b'IDA original')
 
     def test_tampered_manifest_cannot_remove_arbitrary_files(self):
         ghidra_install.install(self.root,self.artifact)

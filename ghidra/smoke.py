@@ -76,6 +76,15 @@ ea={ea}
 f=ida_funcs.get_func(ea)
 assert f is not None
 original=gh.get_pseudocode(f)
+domain_text=db.pseudocode.get_text(ea)
+assert domain_text==original.splitlines(),domain_text
+assert db.pseudocode.get_text(f,remove_tags=False)==domain_text
+from ida_domain.pseudocode import PseudocodeError
+try:
+    db.pseudocode.get_text(0)
+    raise AssertionError('Invalid address accepted by ida-domain')
+except PseudocodeError as error:
+    assert isinstance(error.__cause__,gh.GhidraError)
 assert 'param_1 + param_2' in original or 'param_2 + param_1' in original, original
 assert ':windows /' in original, original
 assert ida_name.set_name(ea,'ghidra_add',ida_name.SN_CHECK)
@@ -100,7 +109,7 @@ k=ctypes.WinDLL('kernel32')
 k.GetModuleHandleW.argtypes=[ctypes.c_wchar_p]; k.GetModuleHandleW.restype=ctypes.c_void_p
 assert not k.GetModuleHandleW('Qt6Core.dll')
 assert not k.GetModuleHandleW('Qt5Core.dll')
-{{'pid':os.getpid(),'version':gh.version(),'original':original,'typed':typed,'caller':caller,'patched':patched,'recovered':recovered,'no_qt':True}}
+{{'pid':os.getpid(),'version':gh.version(),'original':original,'domain_text':domain_text,'typed':typed,'caller':caller,'patched':patched,'recovered':recovered,'no_qt':True}}
 '''
             report[str(bits)]=execute(code)
             if bits==64:

@@ -1,6 +1,6 @@
 # IDA MCP / Free 9.4 适配
 
-本文介绍 GUI/Qt 模式。需要原生 headless 时请使用 [HeadlessInstall 和官方 idalib 后端](headless.md)，两种配置可以独立安装和卸载。
+本文介绍可选的 GUI/Qt 模式。默认 `Install` 已安装[原生 headless MCP 和官方 idalib 后端](headless.md)；GUI 模式仍需 `MCPInstall`，两种配置可以独立安装和卸载。
 
 ## 验证结论
 
@@ -28,8 +28,8 @@
 前提：Windows x64、不含分号的 ASCII 安装路径、能正常启动并已配置许可证的 Free 9.4，以及本仓库安装的完整 IDAPython 9.4。也接受此前已安装的匹配 IDAPython，会审计 52 个原生模块和选定的 Python DLL。
 
 ```powershell
-# 新机器先装 IDAPython；已安装可跳过。
-.\Install-IDAPython.ps1 -Action Install -IdaDir 'C:\Program Files\IDA Free 9.4'
+# 仅需 GUI MCP 时可跳过默认 headless；已有 IDAPython 可跳过此条。
+.\Install-IDAPython.ps1 -Action Install -SkipMCP -IdaDir 'C:\Program Files\IDA Free 9.4'
 .\Install-IDAPython.ps1 -Action MCPInstall -IdaDir 'C:\Program Files\IDA Free 9.4'
 .\Install-IDAPython.ps1 -Action MCPSmoke -IdaDir 'C:\Program Files\IDA Free 9.4'
 ```

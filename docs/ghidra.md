@@ -1,6 +1,6 @@
 # 本地 Ghidra 12.2 反编译插件
 
-为 Windows x64 的 IDA Free 9.4 提供原生 Ghidra 反编译功能，支持分析 x86、x64 数据库。GUI 使用 `Edit → Plugins → Ghidra 12.2 Decompiler` 或 `F5`；IDAPython/headless MCP 使用独立的 `ghidra_decompiler` 模块。
+为 Windows x64 的 IDA Free 9.4 提供原生 Ghidra 反编译功能，支持分析 x86、x64 数据库。GUI 使用 `Edit → Plugins → Ghidra 12.2 Decompiler` 或 `F5`；IDAPython/headless MCP 的 `db.pseudocode.get_text()` 默认使用 Ghidra，也可直接调用 `ghidra_decompiler` 模块。
 
 所有反编译计算在本机 DLL 中完成。运行时不需要 Ghidra GUI、Java、独立反编译服务、Hex-Rays 反编译器或云服务。DLL 从当前 IDB 读取字节、函数名称、基础参数类型和数据符号，每次重新构建分析状态，因此可反映 IDA 中尚未保存的名称和字节修改。
 
@@ -9,6 +9,20 @@
 打开一个 x86/x64 数据库，把光标放在函数中，按 `F5`。伪代码在独立文本窗口中显示；再次运行会重新生成当前函数。插件加载后会将 F5 绑定到 Ghidra，并解除原有 `hx:GenPseudo` 动作的 F5 绑定，避免快捷键冲突。该窗口支持查看和复制文本，目前没有 Hex-Rays 的变量编辑、ctree 导航或双击同步功能。
 
 在 IDAPython 中：
+
+```python
+from ida_domain import Database
+
+db = Database.open()
+lines = db.pseudocode.get_text(0x140001000)  # 返回 List[str]
+print("\n".join(lines))
+```
+
+安装器将原版 `ida-domain`、`packaging`、`typing_extensions` 放在当前 Free 的 `.ida-free-ghidra/site/` 下，无需安装 MCP 或使用 IDA Pro 的 Python 环境。启动插件仅在所属的 IDA 9.4 安装目录内生效，在进程内替换 `Pseudocode.get_text`，不改写任何共享 `site-packages`。若当前环境已有 `ida-domain`，复用已安装的库并仅对当前 Free 进程适配；缺少时加载 Free 的独立副本。
+
+该接口保留地址/`func_t` 输入、`remove_tags` 参数和逐行字符串列表返回值；Ghidra 加载或反编译失败时抛出 `PseudocodeError`，保留原始异常，不自动切换到 Hex-Rays。`db.pseudocode.decompile()`、`db.functions.get_pseudocode()` 及 ctree API 仍属于 Hex-Rays 对象接口，本适配只提供文本。
+
+直接调用 Ghidra（返回完整 `str`）：
 
 ```python
 import ghidra_decompiler as gh
@@ -21,20 +35,18 @@ print(gh.decompile())                 # GUI 当前光标所在函数
 在当前 headless MCP 的 `execute_python` 中：
 
 ```python
-import ghidra_decompiler as gh
-
 f = db.functions.get_at(0x140001000)  # 替换为实际函数地址
-pseudo = gh.get_pseudocode(f)
+pseudo = db.pseudocode.get_text(f)
 pseudo
 ```
 
-这里返回 Python `str`。**`db.functions.get_pseudocode(f)` 仍然走 Hex-Rays，不能用它调用本插件**；本项目没有替换或伪造 Hex-Rays 的 `cfunc_t`、ctree 或 ida_domain 接口。MCP 的工具集合不变，通过已有 `execute_python` 调用即可。
+这里返回 Python `List[str]`。MCP 的工具集合不变，通过已有 `execute_python` 调用即可。
 
 `timeout_ms` 默认 60000，范围 100–600000。例如 `gh.decompile(f, timeout_ms=10000)`。它在指令解码和优化步骤之间检查时间，是协作式超时，不是严格的进程终止期限。失败会抛出 `gh.GhidraError`；无需重新启动 IDA 即可继续处理其他函数。GUI 运行时显示可取消的等待框。
 
 ## 安装与复制到新电脑
 
-默认安装入口会自动下载锁定源码、在目标电脑编译并部署 Ghidra，同时安装 IDAPython。目标电脑需要已安装的 IDA Free 9.4、Git for Windows（在 PATH 中）和 Visual Studio/Build Tools 的 Desktop development with C++ 工作负载（含 MSVC x64、Windows SDK）。构建工具需自行预装；PowerShell 入口会自动引导 Python，无需预装 Python。
+默认安装入口会自动下载锁定源码、在目标电脑编译并部署 Ghidra，同时安装 IDAPython 和 headless IDA MCP，无需额外执行 `HeadlessInstall`。目标电脑需要已安装的 IDA Free 9.4、Git for Windows（在 PATH 中）和 Visual Studio/Build Tools 的 Desktop development with C++ 工作负载（含 MSVC x64、Windows SDK）。构建工具需自行预装；PowerShell 入口会自动引导 Python，无需预装 Python。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-IDAPython.ps1 -IdaDir 'C:\Program Files\IDA Free 9.4'
@@ -51,28 +63,30 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-IDAPython.ps1 
 .\Install-IDAPython.ps1 -Action GhidraUninstall -IdaDir 'C:\Program Files\IDA Free 9.4'
 ```
 
-重复 `Install` / `GhidraInstall` 会校验已安装插件并跳过重新编译。更新到另一构建需先卸载旧插件。`-SkipGhidra` 仅用于 `Install` / `Download`，恢复只处理 IDAPython 的行为。默认 `Verify` 检查 IDAPython 和已安装的 Ghidra，默认 `Uninstall` 会卸载二者；已有 MCP/headless 仍须按主文档先卸载。
+重复 `Install` / `GhidraInstall` 会校验已安装插件并跳过重新编译。源码构建标识不匹配时会提示先执行 `GhidraUninstall` 再安装，包括升级此前没有 `get_text` 适配的版本，避免错误地跳过新组件。`-SkipGhidra` 仅用于 `Install` / `Download`，只跳过 Ghidra；同时加 `-SkipMCP` 才仅处理 IDAPython。默认 `Verify` 检查 IDAPython 和已安装的 Ghidra/headless MCP，默认 `Uninstall` 依次卸载 headless MCP、Ghidra、IDAPython；另装的 GUI MCP 仍须先执行 `MCPUninstall`。
 
 离线构建：联网电脑运行 `-Action Download -CacheDir 'D:\ida-free-cache'`，再把仓库和完整缓存（含 `.git`）复制到目标电脑，运行默认安装命令并加 `-CacheDir 'D:\ida-free-cache' -Offline`。仅准备 Ghidra 源码可用 `-Action GhidraDownload`，不需要 IDA 路径或编译器。`-Offline` 禁止下载，包括 Git 部分克隆的隐式拉取。已有干净源码可传 `-GhidraSource 'D:\src\ghidra' -SdkDir 'D:\src\ida-sdk\src'`；提交必须与锁文件一致。
 
-已构建的 `ida-ghidra-12.2-ida94-windows-x64.zip` 包含 DLL、编译好的 Sleigh 处理器描述、Python 包装模块、构建清单及许可证。解压到独立目录，使用与构建对应的本仓库代码安装：
+已构建的 `ida-ghidra-12.2-ida94-windows-x64.zip` 包含 DLL、编译好的 Sleigh 处理器描述、Python 包装模块、Domain 适配插件及依赖库、构建清单及许可证。依赖版本和 SHA-256 固定在 `ghidra/domain-lock.json`，`Download` / `GhidraDownload` 会准备离线构建所需的 wheel 缓存。预编译包已包含依赖，安装时不再下载。解压到独立目录，使用与构建对应的本仓库代码安装：
 
 ```powershell
 .\Install-IDAPython.ps1 -IdaDir 'C:\Program Files\IDA Free 9.4' -GhidraArtifact 'D:\downloads\ida-ghidra-artifact'
 ```
 
-该方式无需 Git 或 C++ 编译器；`-GhidraArtifact` 指向包含 `build.json` 的解压目录，不能直接传 ZIP。加 `-Action GhidraInstall` 可仅部署插件。原有 `python ghidra/build.py` / `python ghidra/install.py` 入口仍可使用。
+`-GhidraArtifact` 免去 Ghidra 的 Git/C++ 构建，指向包含 `build.json` 的解压目录，不能直接传 ZIP。默认 `Install` 还包含 headless MCP；没有 C++ 编译器时需同时提供 `-NativeDir`，或加 `-SkipMCP`。加 `-Action GhidraInstall` 可仅部署插件，无需构建工具。原有 `python ghidra/build.py` / `python ghidra/install.py` 入口仍可使用。
 
-在尚未安装过本插件的新电脑上，GUI 也可以手动安装：把包内 `ida_ghidra.dll` 和整个 `ida_ghidra_data` 文件夹复制到 IDA 的 `plugins` 目录，再重新启动 IDA。需要 Python 调用时，将 `ghidra_decompiler.py` 放入 IDA 的 `python` 目录并配置 IDAPython。手动复制不会生成安装器的归属清单。
+在尚未安装过本插件的新电脑上，GUI 也可以手动安装：把包内 `ida_ghidra.dll` 和整个 `ida_ghidra_data` 文件夹复制到 IDA 的 `plugins` 目录。需要 Python 调用时，将 `ghidra_decompiler.py` 放入 IDA 的 `python` 目录并配置 IDAPython；将 `ida_free_ghidra_domain.py` 放入 `plugins`，将 `domain-site` 内容复制到 `.ida-free-ghidra/site`，重启后即可默认使用 `db.pseudocode.get_text()`。手动复制不会生成安装器的归属清单。
 
 安装路径：
 
 - `plugins/ida_ghidra.dll`：原生插件，GUI 使用不依赖 IDAPython。
 - `plugins/ida_ghidra_data/`：x86/x64 Sleigh 文件、编译器描述和许可证。
 - `python/ghidra_decompiler.py`：IDAPython/headless 调用入口。
+- `plugins/ida_free_ghidra_domain.py`：自动启用 `db.pseudocode.get_text()` 的 Free 进程内适配。
+- `.ida-free-ghidra/site/`：原版 ida-domain 及其纯 Python 依赖、包元数据和许可证。
 - `.ida-free-ghidra/manifest.json`：安装文件归属和 SHA-256 清单。
 
-Python 调用仍需安装 IDAPython；headless MCP 仍需本仓库的 headless 适配环境。单独下载 IDA Free 不会自动包含这些组件。已运行的 GUI 重新打开后会发现插件；headless 新建数据库工作进程可直接导入模块。
+Python 调用需要 IDAPython，headless MCP 需要本仓库的 headless 适配环境，默认 `Install` 已包含二者。单独下载 IDA Free 不会自动包含这些组件。已运行的 GUI 重新打开后会发现插件；headless 新建数据库工作进程可直接导入模块。
 
 插件安装器校验 Free 9.4、文件哈希和源版本；遇到不同内容的既有文件会停止。单独的 `GhidraInstall` 不改写 `ida.exe`、`ida.dll`、`idalib.dll`、许可证、注册表或 MCP 配置；默认 `Install` 中的 IDAPython 阶段会配置 Python 注册表。更新时先关闭使用此插件的 IDA/worker，再卸载旧插件并安装新包：
 
@@ -90,6 +104,8 @@ python ghidra/install.py uninstall --ida-dir 'D:\Program Files\IDA Free 9.4'
 python ghidra/build.py --output .test-output/ghidra --jobs 6
 python ghidra/install.py install --ida-dir 'D:\Program Files\IDA Free 9.4' --artifact .test-output/ghidra/artifact
 ```
+
+直接调用 `ghidra/build.py` 时，`--package-cache` 指定 wheel 缓存（默认 `.cache`），`--cache` 指定上游源码缓存；离线构建也必须预先准备对应 wheel。
 
 首次构建从官方 Git 仓库稀疏检出锁定版本。也可使用已有、未修改的官方检出：
 

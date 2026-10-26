@@ -1,4 +1,5 @@
 """Install the native Free host and an isolated, official MCP/idalib runtime."""
+from contextlib import contextmanager
 from pathlib import Path
 import shutil
 import tempfile
@@ -27,24 +28,37 @@ def verify(root):
     return data
 
 
-def uninstall(root):
+def require_closed(root):
+    windows.require_closed(root)
     pids = windows.running_target(root / STATE / "runtime", "python.exe")
     if pids:
-        raise ValueError(f"Stop headless MCP clients/workers before uninstall (PID: {pids})")
+        raise ValueError(f"Stop headless MCP clients/workers before changing the installation (PID: {pids})")
+
+
+def check_removal(root):
+    require_closed(root)
+    data = mcp.read_manifest(root, **POLICY)
+    core.verify_files(root, data, allow_missing=data['status'] in ('installing', 'removing'))
+
+
+def uninstall(root):
+    check_removal(root)
     mcp.uninstall(root, **POLICY)
 
 
-def install(root, cache, offline=False, native_dir=None):
+@contextmanager
+def prepare_install(root, cache, offline=False, native_dir=None):
+    """Stage and preflight MCP before the combined installer changes IDAPython."""
+    require_closed(root)
     if ";" in str(root):
         raise ValueError("IDAUSR cannot contain a semicolon")
     target = core.check_target(root)
     if target["core_sha256"]["ida.dll"] != native.LOCK["kernel_sha256"]:
         raise ValueError("Headless host currently supports only the validated Free 9.4.260915 kernel")
     if core.contained(root, MANIFEST).exists():
-        return verify(root)
-    if audit_bindings(root / "ida.dll", root) != 52:
-        raise ValueError("Install the complete matching IDAPython 9.4 bindings first")
-    dependencies = {p.relative_to(root).as_posix(): downloads.sha256(p) for p in [root / "plugins/idapython3.dll", root / "cfg/idapython.cfg", *sorted((root / "python").rglob("*.pyd"))]}
+        verify(root)
+        yield None
+        return
     archives = mcp.download(cache, offline)
     with tempfile.TemporaryDirectory(prefix="ida-free-headless-") as temporary:
         stage = Path(temporary)
@@ -70,7 +84,23 @@ def install(root, cache, offline=False, native_dir=None):
             "args": [str(root / STATE / "entry.py"), "stdio", "--agent=codex"]}}})
         pairs = [(p, p.relative_to(stage).as_posix()) for p in sorted(payload.rglob("*")) if p.is_file()]
         pairs.append((artifact / "idalib.dll", "idalib.dll"))
-        data = mcp.deploy(root, pairs, target, root / STATE / "runtime/python313.dll", dependencies,
-                          **POLICY, details={"native_build": build, "native_lock": native.LOCK})
+        mcp.preflight(root, pairs)
+        yield {'pairs': pairs, 'target': target, 'build': build}
+
+
+def install_prepared(root, prepared):
+    require_closed(root)
+    if prepared is None:
+        return verify(root)
+    if audit_bindings(root / "ida.dll", root) != 52:
+        raise ValueError("Install the complete matching IDAPython 9.4 bindings first")
+    dependencies = {p.relative_to(root).as_posix(): downloads.sha256(p) for p in [root / "plugins/idapython3.dll", root / "cfg/idapython.cfg", *sorted((root / "python").rglob("*.pyd"))]}
+    data = mcp.deploy(root, prepared['pairs'], prepared['target'], root / STATE / "runtime/python313.dll", dependencies,
+                      **POLICY, details={"native_build": prepared['build'], "native_lock": native.LOCK})
     print(f"Headless MCP installed: {root / STATE / 'mcp-config.json'}", flush=True)
     return data
+
+
+def install(root, cache, offline=False, native_dir=None):
+    with prepare_install(root, cache, offline, native_dir) as prepared:
+        return install_prepared(root, prepared)

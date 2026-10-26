@@ -8,15 +8,16 @@ Free 原版没有 `idalib.dll`。本项目从 [native/free_idalib.cpp](../native
 
 要求 Windows x64、已配置许可证的 **Free 9.4.260915.1d72b8c0**、完整匹配的 IDAPython 9.4，以及无分号的 ASCII 安装路径（可以包含空格）。宿主调用了两个未公开声明的内核启动导出，因此安装器固定检查 `ida.dll` SHA-256，拒绝未经验证的版本；不能只改版本号绕过检查。
 
-已有完整匹配的 IDAPython 可跳过第一条。源码构建需要 Visual Studio / Build Tools 的 **Desktop development with C++** 工作负载和 Windows SDK。
+默认 `Install` 已包含 IDAPython、Ghidra 和 headless MCP，无需再执行 `HeadlessInstall`。源码构建需要 Visual Studio / Build Tools 的 **Desktop development with C++** 工作负载和 Windows SDK；默认 Ghidra 构建还需要 Git。
 
 ```powershell
 .\Install-IDAPython.ps1 -Action Install -IdaDir 'C:\Program Files\IDA Free 9.4'
-.\Install-IDAPython.ps1 -Action HeadlessInstall -IdaDir 'C:\Program Files\IDA Free 9.4'
 .\Install-IDAPython.ps1 -Action HeadlessSmoke -IdaDir 'C:\Program Files\IDA Free 9.4'
 ```
 
 安装器自动下载并校验公开 SDK 源码归档，调用 MSVC x64 编译。SDK 提交和哈希见 [headless-lock.json](../headless-lock.json)，Python 包版本见 [mcp-lock.json](../mcp-lock.json)。无需预装 Python、pip 或 uv。
+
+已有完整 IDAPython 时仍可用 `-Action HeadlessInstall` 单独补装；`-Action Install -SkipMCP` 可跳过默认 MCP 安装。`-NativeDir` 同时适用于 `Install` 和 `HeadlessInstall`。无构建工具的完整安装需要同时指定 `-GhidraArtifact` 和 `-NativeDir`，或用 `-SkipGhidra -NativeDir` 安装 IDAPython + MCP。
 
 没有 C++ 构建工具时，从本私有仓库 **同一提交的成功 Actions 运行**下载 `ida-free-native-<commit>` 产物，解压后指定目录：
 
@@ -80,7 +81,7 @@ TOML 客户端使用相同 `command` 和 `args`。现有客户端不会因安装
 
 ## 验证与边界
 
-需要本地伪代码时，可另行安装 [Ghidra 12.2 原生插件](ghidra.md)，在 `execute_python` 中调用 `ghidra_decompiler.get_pseudocode(f)`。`db.functions.get_pseudocode(f)` 仍是 Hex-Rays 接口，不会自动使用 Ghidra。
+安装 [Ghidra 12.2 原生插件](ghidra.md) 后，`execute_python` 中的 `db.pseudocode.get_text(f)` 默认使用本地 Ghidra，返回 `List[str]`；也可调用 `ghidra_decompiler.get_pseudocode(f)` 获取完整字符串。`db.functions.get_pseudocode(f)` 和 `db.pseudocode.decompile(f)` 仍是 Hex-Rays 对象接口。
 
 `HeadlessSmoke` 启动真实 MCP stdio 服务并调用全部六个工具。每次创建新样本/数据库，检查以下行为后才写入成功结果：
 
@@ -100,12 +101,12 @@ CI 在 Windows Python 3.11/3.13 上检查安装事务和脚本语法，另外从
 ## 离线、升级和卸载
 
 ```powershell
-# 联网环境准备缓存；IDAPython 缓存另用 Download。
-.\Install-IDAPython.ps1 -Action HeadlessDownload -CacheDir 'D:\ida-cache'
+# 联网环境准备默认安装的全部缓存。
+.\Install-IDAPython.ps1 -Action Download -CacheDir 'D:\ida-cache'
 .\Install-IDAPython.ps1 -Action HeadlessInstall -IdaDir 'C:\Program Files\IDA Free 9.4' -CacheDir 'D:\ida-cache' -Offline -NativeDir 'D:\ida-free-native'
 .\Install-IDAPython.ps1 -Action HeadlessVerify -IdaDir 'C:\Program Files\IDA Free 9.4'
 # 关闭该 headless 配置的 MCP 客户端/工作进程后执行。
 .\Install-IDAPython.ps1 -Action HeadlessUninstall -IdaDir 'C:\Program Files\IDA Free 9.4'
 ```
 
-没有 `-NativeDir` 时会使用本机 MSVC 和已缓存的 SDK 构建。安装前检查冲突，写入清单后逐文件部署，失败时回滚；卸载只删除自身新建且未被修改的文件，保留数据库、日志、测试报告和预先已有的相同文件。升级采用关闭客户端、卸载、安装的流程。卸载基础 IDAPython 前，先卸载两个 MCP 附加组件。
+没有 `-NativeDir` 时会使用本机 MSVC 和已缓存的 SDK 构建。默认安装在写入 IDAPython 前暂存 MCP 并检查全部目标文件冲突；重复安装只校验已有组件。写入清单后逐文件部署，MCP 部署失败时回滚自身；卸载只删除自身新建且未被修改的文件，保留数据库、日志、测试报告和预先已有的相同文件。`HeadlessDownload` 仍可仅准备 MCP 缓存。升级采用关闭客户端、卸载、安装的流程。默认 `Uninstall` 会先卸载 headless MCP，再卸载 Ghidra 和 IDAPython；另行安装的 GUI MCP 需先执行 `MCPUninstall`。

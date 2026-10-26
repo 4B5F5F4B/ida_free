@@ -3,11 +3,12 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from ghidra import build, install as plugin, sources
+from ghidra import build, domain, install as plugin, sources
 from . import core, native, windows
 
 
 def download(cache, offline=False, ghidra_source=None, sdk_dir=None):
+    domain.download(cache, offline)
     cache = Path(cache).resolve() / 'ghidra' / 'sources'
     source = Path(ghidra_source).resolve() if ghidra_source else sources.prepare(cache, 'ghidra', offline)
     sdk = Path(sdk_dir).resolve() if sdk_dir else sources.prepare(cache, 'sdk', offline)
@@ -45,8 +46,8 @@ def prepare_install(root, cache, offline=False, artifact=None, jobs=6,
     # An ordinary repeat install needs neither network nor a compiler.
     if artifact is None and active(root):
         data = verify(root)
-        if data.get('sources') != sources.LOCK:
-            raise ValueError('Another Ghidra version is installed; run GhidraUninstall before updating')
+        if data.get('sources') != sources.LOCK or data.get('adapter_sha256') != sources.adapter_hashes():
+            raise ValueError('Another Ghidra build is installed; run GhidraUninstall before updating')
         print('Ghidra is already installed; skipping compilation.', flush=True)
         return None
     if artifact is None:
@@ -64,7 +65,7 @@ def prepare_install(root, cache, offline=False, artifact=None, jobs=6,
         build_root.mkdir(parents=True, exist_ok=True)
         output = Path(tempfile.mkdtemp(prefix='build-', dir=build_root))
         print('Building Ghidra locally; output and intermediate files: '+str(output), flush=True)
-        artifact = build.build(source, sdk, output, jobs, offline=offline)
+        artifact = build.build(source, sdk, output, jobs, offline=offline, package_cache=cache)
     artifact = Path(artifact).resolve(strict=True)
     plugin.preflight(root, artifact)
     return artifact
@@ -81,3 +82,8 @@ def install_prepared(root, artifact):
 def uninstall(root):
     require_closed(root)
     return plugin.uninstall(root, locked=True)
+
+
+def check_removal(root):
+    require_closed(root)
+    core.verify_files(root, plugin.read_manifest(root), allow_missing=True)

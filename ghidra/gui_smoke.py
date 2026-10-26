@@ -34,6 +34,12 @@ def step():
             assert report['f5_actions']==[action],report['f5_actions']
             report['version']=gh.version()
             report['code']=gh.decompile(0x140001000)
+            from ida_domain import Database
+            import ida_funcs
+            db=Database.open()
+            report['domain_text']=db.pseudocode.get_text(0x140001000)
+            assert report['domain_text']==report['code'].splitlines()
+            assert db.pseudocode.get_text(ida_funcs.get_func(0x140001000),False)==report['domain_text']
             plugin=ida_loader.load_plugin('ida_ghidra')
             assert plugin
         if phase in (0,2,4,6):
@@ -105,7 +111,7 @@ def run(root):
         raise RuntimeError('Owned GUI test timed out; inspect '+str(folder/'ida.log'))
     report=json.loads((folder/'result.json').read_text())
     if code!=0 or not report['ok'] or report['pid']!=process.pid: raise AssertionError(report)
-    print('PASS: exclusive F5 binding, plugin action, pseudocode viewer, close/reopen, replacement and GUI exit',flush=True)
+    print('PASS: default ida-domain Ghidra text, exclusive F5 binding, viewer lifecycle and GUI exit',flush=True)
     return report
 
 

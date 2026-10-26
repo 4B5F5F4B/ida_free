@@ -1,8 +1,9 @@
 #requires -Version 5.1
 <##
 Run in Windows PowerShell 5.1 or PowerShell 7, x64. No preinstalled Python needed.
-Install builds Ghidra by default. Requires Git and MSVC C++/Windows SDK,
-or -GhidraArtifact with a matching extracted build. -SkipGhidra installs only IDAPython.
+Install includes IDAPython, Ghidra and headless IDA MCP by default.
+Requires Git and MSVC C++/Windows SDK, or matching -GhidraArtifact and -NativeDir builds.
+Use -SkipGhidra -SkipMCP together to install only IDAPython.
 Examples:
   .\Install-IDAPython.ps1 -IdaDir 'C:\Program Files\IDA Free 9.4'
   .\Install-IDAPython.ps1 -Action Smoke -IdaDir 'C:\Program Files\IDA Free 9.4'
@@ -16,6 +17,7 @@ param(
     [string]$PythonDll,
     [string]$NativeDir,
     [switch]$SkipGhidra,
+    [switch]$SkipMCP,
     [string]$GhidraArtifact,
     [string]$GhidraSource,
     [string]$SdkDir,
@@ -30,6 +32,13 @@ try {
     }
     if ($SkipGhidra -and $Action -notin @('Install', 'Download')) {
         throw '-SkipGhidra is only valid with Install or Download.'
+    }
+    if ($SkipMCP -and $Action -notin @('Install', 'Download')) {
+        throw '-SkipMCP is only valid with Install or Download.'
+    }
+    if ($SkipMCP -and $NativeDir) { throw '-SkipMCP cannot be combined with -NativeDir.' }
+    if ($NativeDir -and $Action -notin @('Install', 'HeadlessInstall')) {
+        throw '-NativeDir is only valid with Install or HeadlessInstall.'
     }
     if ($SkipGhidra -and $GhidraArtifact) { throw '-SkipGhidra cannot be combined with -GhidraArtifact.' }
     if ($GhidraArtifact -and $Action -notin @('Install', 'GhidraInstall')) {
@@ -75,6 +84,7 @@ try {
         if ($PythonDll) { $parameters += @('--python-dll', [IO.Path]::GetFullPath($PythonDll)) }
         if ($NativeDir) { $parameters += @('--native-dir', [IO.Path]::GetFullPath($NativeDir)) }
         if ($SkipGhidra) { $parameters += '--skip-ghidra' }
+        if ($SkipMCP) { $parameters += '--skip-mcp' }
         if ($GhidraArtifact) { $parameters += @('--ghidra-artifact', [IO.Path]::GetFullPath($GhidraArtifact)) }
         if ($GhidraSource) { $parameters += @('--ghidra-source', [IO.Path]::GetFullPath($GhidraSource)) }
         if ($SdkDir) { $parameters += @('--sdk-dir', [IO.Path]::GetFullPath($SdkDir)) }

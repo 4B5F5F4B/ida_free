@@ -75,8 +75,8 @@ def uninstall(root, *, state=STATE, launcher=LAUNCHER, extra=()):
     print("MCP removed; IDAPython, Python registry, databases and reports retained.", flush=True)
 
 
-def deploy(root, pairs, target, dll, dependencies, *, state=STATE, launcher=LAUNCHER, extra=(), details=None):
-    manifest = state + "/manifest.json"
+def preflight(root, pairs):
+    """Validate all destination conflicts without changing the target."""
     rows, seen = [], set()
     for src, rel in pairs:
         dest = core.contained(root, rel)
@@ -88,6 +88,12 @@ def deploy(root, pairs, target, dll, dependencies, *, state=STATE, launcher=LAUN
         if not owned and (not dest.is_file() or downloads.sha256(dest) != digest):
             raise ValueError(f"Conflicting MCP file; nothing changed: {dest}")
         rows.append({"path": rel, "sha256": digest, "owned": owned})
+    return rows
+
+
+def deploy(root, pairs, target, dll, dependencies, *, state=STATE, launcher=LAUNCHER, extra=(), details=None):
+    manifest = state + "/manifest.json"
+    rows = preflight(root, pairs)
     data = {"schema": 1, "status": "installing", "root": str(root), "target": target,
             "python_dll": str(dll), "idapython_sha256": dependencies, "lock": LOCK, "files": rows, "details": details or {}}
     core.atomic_json(core.contained(root, manifest), data)
